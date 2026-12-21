@@ -552,3 +552,34 @@ It did **not** remove the legacy `finishRec()` in `index.html`, nor the old even
 - The `buddycheck7` device diagnostic records global visibility state, per-Buddy arrival/poof state, render-list membership, sprite status, and actual image-element visibility. Its output is still needed to identify which stage fails on the device.
 
 **Status:** History and the removal's actual scope are reconstructed. No runtime code, branch pointer, or deployment was changed. Do not roll back to `c3ba762` yet: first establish whether the retained compatibility bridge is implicated, and distinguish that from later Buddy visibility/rendering changes. The pre-removal checkpoint remains a candidate pending confirmation of its device state.
+
+
+### 32. Cleanup branch — legacy recorder removal and later migration (2026-12-21)
+
+The earlier section records the first, 17 Dec visual removal (`ca5f783`). The cleanup branch then made a **second, materially different change**: it removed the remaining legacy Record DOM and recorder implementation.
+
+**Immediate pre-cleanup checkpoint:** `6beb6401c2d4daf01185af40ef2822507cfd6755` (v60) is an ancestor of the cleanup removal. It still contains the hidden compatibility DOM and the global `finishRec()` in `index.html`. The compare from this checkpoint to the cleanup removal is 44 commits; it is the immediate pre-cleanup comparison point, not a claim that v60 is the original pre-screen-removal baseline.
+
+**Cleanup sequence:**
+
+1. **`4ca8e26b2b2a` — “Remove retired Record screen and legacy recorder.”** This deletes the hidden Record stand-ins, the old Record screen CSS/markup, old recorder variables and event handlers, and the global `finishRec()` from `index.html`. It also removes the old `renderRecord()` hook from `renderAll()`.
+2. At this commit, **`crt.js` still has `rec.onstop=finishRec` in `beginRec()`, but no local `finishRec()` exists.** The function that recording completion depends on has been deleted before its replacement is added. This is a concrete broken dependency, not merely a possible architectural concern.
+3. **`e9e3eab59835` — “Reconnect CRT redraw and undo without legacy Record DOM.”** Changes the CRT redraw wrapper from `renderRecord` to `renderAll`, so CRT redraw still follows app-level updates after the old hook is removed.
+4. **`7a312e5b2aff` — “Preserve Record redraw hook without legacy screen.”** Restores a no-op `renderRecord()` in `index.html` and calls it from `renderAll()`. This preserves the shared refresh contract without restoring the old screen.
+5. **`e39114827e78` — “Restore CRT recording finalization.”** Adds CRT-owned recorder state (`rec`, `recStream`, `recChunks`) and a local `async finishRec()`. The finalizer stops microphone tracks, builds and decodes the recording, downmixes and normalizes it, snapshots the prior take, updates `S.take`, applies chopping, refreshes audio, and starts `crtSingBack()`. `beginRec()` now checks that the finalizer exists before starting the recorder.
+
+The compare from `4ca8e26` to `e391148` spans **32 commits**. The intervening history includes several recording-start diagnostics and error-reporting changes before the finalizer is restored. Those diagnostics should not all be assumed to share one cause; the missing finalizer itself is directly established by the source diff.
+
+**Current architecture verified on `cleanup/record-legacy-removal`:**
+
+- `index.html` no longer contains `s-record`, `recbtn`, `recpads`, `wave`, the old global `finishRec()`, or the old Record-button handler.
+- `crt.js` now owns `beginRec()`, `finishRec()`, `stopRec()`, and the CRT sing-back callback.
+- The no-op `renderRecord()` remains as a shared refresh hook; `renderAll()` calls it, and CRT wraps `renderAll()` to redraw its surface.
+- The CRT still calls the shared app-level `undoTake()`; this is an explicit code-level dependency, not a hidden DOM placeholder.
+- Runtime files `index.html`, `crt.js`, `boot.js`, `crt-edit.js`, and `crt-lib.js` have matching blob hashes in source and preview repositories.
+
+**Revised causal assessment:** The product decision to make CRT the only visible Record experience is not itself the defect. The first removal (`ca5f783`) kept a compatibility bridge. The later cleanup (`4ca8e26`) removed the legacy implementation before moving its finalizer into CRT, creating a demonstrably broken intermediate state. The later migration repaired that specific ownership gap. Do not roll back the entire CRT-only direction on this evidence alone.
+
+**Separate Buddy issue:** The Buddy arrival change (`286633a`) and subsequent `buddycheck7` diagnostics concern the seated Buddy visibility lifecycle. They are not the same defect as the missing recording finalizer. Continue to use the deployed per-Buddy diagnostic to identify the actual visibility failure; do not conflate the two.
+
+**Status:** Source history and the current recorder ownership are now established. No runtime code or branch pointer was changed during this investigation; only the audit/decision documentation is being updated. The exact device state at the immediate pre-cleanup v60 checkpoint has not been independently verified.
