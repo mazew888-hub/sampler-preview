@@ -229,3 +229,16 @@ The latest source comparison changes the priority of the investigation. The earl
 ## 2026-12-21 — Decision log reconciliation
 
 Compared the complete decision logs on `cleanup/record-legacy-removal` in `kids-sampler` and `sampler-preview`. Restored the December 20 Record cleanup, preview deployment incident/resolution, and CRT recording-start failure history that was present in the `kids-sampler` log but absent from `sampler-preview`. Retained the existing Buddy-visibility entries; the comparison found no additional preview-only decision-log entries. Both repositories now carry the same chronological decision record. This documentation reconciliation changes no product decisions and no runtime code.
+
+
+## 2026-12-21 — Cleanup objective and scope explicitly confirmed
+
+The user clarified the single objective for the cleanup/record-legacy-removal workstream:
+
+> “Yes the old one showing through. But also that it exists in the first place. The fact that there are layers of unused and unseen things firing off at the same time as the visible app is a concern. It does not mean that we rip out code that makes the current app function or any of the scripts that are running to maintain the current application. What it means are actually unused elements and cleaning that up.”
+
+**Confirmed scope:** Fix both (1) the old app screens showing through the CRT at startup and (2) genuinely unused/obsolete hidden elements or processes continuing to run alongside the visible CRT. Preserve active application infrastructure and all dependencies needed by the current app. Trace ownership and dependencies before removing or pausing anything.
+
+**Execution constraint:** This is the only active problem. Do not work on save slots, Continue, Gallery, Buddy visibility/presentation, audio polish, unrelated mode issues, or other defects until the user confirms this cleanup objective is resolved. Record unrelated findings without acting on them. If a cleanup edit damages active functionality, stop and reassess or revert the initiating edit instead of layering compensating patches.
+
+This entry records the user's explicit scope clarification; it does not authorize a runtime code change.
