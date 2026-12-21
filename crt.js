@@ -820,7 +820,7 @@ function editPulse(i){const g=segsOf(i)[0];if(!g||!L.lslot)return;const col=COLO
 function loop(){if(!raf)raf=requestAnimationFrame(frame)}
 // ---------- recording: leap, 3-2-1, SING!, the rainbow pours out with your voice ----------
 const LIVE={level:0,lev:[],t0:0,stopAt:0,stretch0:0,pulses:[],last:0,drawnF:0,head0:0};
-let stopDone=null,stopDoneRes=null;
+let stopDone=null,stopDoneRes=null,RECSTART='';
 async function startFlow(o={}){if(FLOW.busy||['leap','count','rec','stopped','intro','rewind'].includes(M.mode))return;FLOW.busy=true;
   const a=ac();try{window.primeSpareAudio&&primeSpareAudio()}catch(e){}try{stopTransport()}catch(e){}   // this tap also unlocks a spare audio for after the mic
   // you feel the tap straight away: he pops, lights up and rings burst off him
@@ -864,7 +864,7 @@ async function startFlow(o={}){if(FLOW.busy||['leap','count','rec','stopped','in
   const T0=poofT?poofT:fresh?120:fromHero?Math.max(0,1050-(now()-M.t0)*1000):M.mode==='rewind'?REW.T*1000+120:150;
   /* 17 Dec beat 6: 3, 2, 1, GO! like a racing game: big chunky numbers in the logo's stripes slam in on each beat, he bounces on each, the pops rise in pitch, GO bursts into recording */
   [0,1,2].forEach(k=>setTimeout(()=>{if(k===0&&M.mode==='rewind')endRewind();M.mode='count';bubble('');bigCount(String(3-k),.72);SFX.blip(k);M.hop=q12(now());M.hopA=1;const c=[BL,YE,OR][k];addFx(.75,q=>ring(L.mic.x,L.mic.y,30+110*eout(q),c,7*(1-q)+1,1-q))},T0+k*CK));
-  setTimeout(()=>{bubble('');bigCount('GO!',.875,true);SFX.go();M.hop=q12(now());M.hopA=1.2;shake={t:now(),a:1.4};[BL,YE,OR].forEach((c,j)=>addFx(.75,q=>ring(L.mic.x,L.mic.y,30+(150+40*j)*eout(q),c,9*(1-q)+1,1-q)));try{beginRec(stream)}catch(e){console.error('[CRT] recording start failed after GO:',e);try{if(rec&&rec.state!=='inactive'){rec.onstop=null;rec.stop()}}catch(_){}try{stream.getTracks().forEach(t=>t.stop())}catch(_){}rec=null;recStream=null;FLOW.busy=false;M.mode='rest';face='grumpy';react('grumpy',2600);bubble('TRY AGAIN!');drawStatic()}},T0+3*CK)}
+  setTimeout(()=>{bubble('');bigCount('GO!',.875,true);SFX.go();M.hop=q12(now());M.hopA=1.2;shake={t:now(),a:1.4};[BL,YE,OR].forEach((c,j)=>addFx(.75,q=>ring(L.mic.x,L.mic.y,30+(150+40*j)*eout(q),c,9*(1-q)+1,1-q)));try{beginRec(stream)}catch(e){console.error('[CRT] recording start failed after GO ('+RECSTART+'):',e);try{if(rec&&rec.state!=='inactive'){rec.onstop=null;rec.stop()}}catch(_){}try{stream.getTracks().forEach(t=>t.stop())}catch(_){}rec=null;recStream=null;FLOW.busy=false;M.mode='rest';face='grumpy';react('grumpy',2600);bubble('TRY AGAIN: '+RECSTART);drawStatic()}},T0+3*CK)}
 // 17 Dec: a soft round puff of smoke in place (for clearing the old take); not the wall poof
 function smokePuff(x,y,seed){const R=(L.k||1)*.8,B=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2+seed*.7;B.push({dx:Math.cos(a),dy:Math.sin(a)*.8,r:(.7+.5*((i*37+seed*13)%10)/10)})}
   addFx(.7,q=>{const e=eout(q),f=Math.pow(1-q,1.4);let o='';
@@ -886,11 +886,11 @@ function bigCount(txt,dur,go){const cx=L.W/2,cy=L.H*.44,fs=go?170:230;
     o+=`<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="SP" font-size="${fs}" fill="${INK}" stroke="#2B2A2D" stroke-width="3">${txt}</text></g></g>`;
     if(go&&q<.6){const e=eout(q/.6);o=ring(cx,cy,60+260*e,'#FFE7C2',10*(1-e)+1,1-e)+o}
     return o})}
-function beginRec(stream){recStream=stream;recChunks=[];rec=new MediaRecorder(recStream);rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};rec.onstop=finishRec;rec.start();
+function beginRec(stream){RECSTART='RECORDER';recStream=stream;recChunks=[];rec=new MediaRecorder(recStream);rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};rec.onstop=finishRec;RECSTART='RECORDER START';rec.start();
   // Safari only runs audio nodes that lead to the speakers: the level meter goes through a silent gain so it actually gets data on iPhone/iPad
-  const a=ac(),an=a.createAnalyser(),mute=a.createGain();an.fftSize=1024;mute.gain.value=0;a.createMediaStreamSource(recStream).connect(an);an.connect(mute);mute.connect(a.destination);
+  RECSTART='AUDIO CONTEXT';const a=ac(),an=a.createAnalyser(),mute=a.createGain();an.fftSize=1024;mute.gain.value=0;RECSTART='MIC SOURCE';a.createMediaStreamSource(recStream).connect(an);RECSTART='AUDIO ROUTE';an.connect(mute);mute.connect(a.destination);
   const buf=new Float32Array(an.fftSize);
-  M.mode='rec';LIVE.peak=0;LIVE.rb=null;LIVE.zipped=0;LIVE.lastK=0;LIVE.t0=now();LIVE.lev=[];LIVE.pulses=[];LIVE.last=0;LIVE.drawnF=0;face='listen';envFor=null;set('PT','');set('BD','');budsBuilt='';clearCV('LV');CV.LV.style.opacity=1;
+  RECSTART='RECORD UI';M.mode='rec';LIVE.peak=0;LIVE.rb=null;LIVE.zipped=0;LIVE.lastK=0;LIVE.t0=now();LIVE.lev=[];LIVE.pulses=[];LIVE.last=0;LIVE.drawnF=0;face='listen';envFor=null;set('PT','');set('BD','');budsBuilt='';clearCV('LV');CV.LV.style.opacity=1;
   stopDone=new Promise(r=>stopDoneRes=r);setTimeout(()=>{if(M.mode==='rec')bubble(' REC')},600);
   const tick=()=>{if(M.mode!=='rec'){try{an.disconnect();mute.disconnect()}catch(e){}return}an.getFloatTimeDomainData(buf);let raw=0;for(const v of buf)raw=Math.max(raw,Math.abs(v));LIVE.peak=Math.max(LIVE.peak*.997,raw);const m=Math.min(1,raw/Math.max(.02,LIVE.peak));LIVE.level=m;const el=now()-LIVE.t0;LIVE.lev.push([el,m]);
     if(m>.45&&el-LIVE.last>.3){LIVE.last=el;const v=Math.min(1,m*1.8);LIVE.pulses.push({t:now(),v});echo(.45+.55*v);try{const hp=at(rbHead>0&&rbHead<1e8?rbHead:L.LA);sparks(hp[0],hp[1],[BL,YE,OR][LIVE.pulses.length%3])}catch(e){}}   // 17 Dec: loud bits spark
