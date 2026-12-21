@@ -173,3 +173,12 @@ The cleanup branch made a second change after the original visual Record-screen 
 The integration was restored in stages: `e9e3eab` reconnected CRT redraw to `renderAll()`; `7a312e5` restored a no-op `renderRecord()` as a shared refresh hook; and `e391148` moved recorder state and the full finalization pipeline into `crt.js`. That finalizer now stops mic tracks, decodes/downmixes/normalizes the take, updates app state, applies chopping, refreshes audio, and starts CRT sing-back.
 
 **Decision:** Keep the product direction—CRT is the only visible Record experience. The failure was in migration order and ownership: the legacy finalizer was deleted before CRT had its replacement. The current branch now has CRT-owned capture/finalization and no old Record DOM or global finalizer. Do not roll back the CRT-only experience solely because of that intermediate failure. Continue to investigate Buddy rendering separately with the deployed diagnostic; it is a distinct lifecycle problem.
+
+
+## 2026-12-21 — Buddy visibility: reassess the global fresh-open gate before patching
+
+The latest source comparison changes the priority of the investigation. The earlier `61fc549` checkpoint initialized `FRESHOPEN=false`; current cleanup-branch source initializes it to `true`. Because `budsHidden()` treats this flag as a global Buddy visibility veto, and only a new recording clears it, an existing take can remain playable while its seated Buddy images are deliberately hidden. The tap path (`poke()` → `hit()` + local VFX) does not depend on the Buddy image layer. This is a direct source-level explanation for the reported audio/VFX-without-Buddies pattern if the user is interacting with a take loaded at page open.
+
+**Decision:** Stop adding Buddy diagnostics and compensating visibility patches. Reassess the intended fresh-open behaviour first, then decide whether the global gate is too broad or whether the startup/playback contract needs a different state transition. Do not change runtime code until that decision is clear and the intended behaviour is compared with the earlier checkpoint. `POOF.buds` and `arrived[i]` remain distinct lifecycle mechanisms, not reasons to patch the current symptom independently.
+
+**Evidence status:** source-discovered mechanism; strong hypothesis; device state not yet verified. No runtime changes made.
