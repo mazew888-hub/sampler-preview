@@ -164,3 +164,12 @@ The intended product outcome remains: **the CRT is the only visible Record exper
 The removal commit did not change `crt.js`; the Buddy renderer was the same immediately before and after it. Later commits separately added Buddy visibility gates (`POOF.buds` for old-take clearing and `FRESHOPEN` for a clean new session). Those are plausible investigation leads, but neither the removal nor these later gates are confirmed as the cause of the current missing-Buddy symptom. The deployed `buddycheck7` diagnostic should identify whether the failing stage is a global gate, per-Buddy arrival/poof state, sprite generation, or the actual image element.
 
 **Direction:** Preserve the CRT-only visible experience. If the compatibility bridge proves to be a source of regressions, replace it with an explicit recording/finalization contract rather than restoring the old screen or adding more hidden placeholders. No runtime code or branch history was changed in this investigation.
+
+
+## 2026-12-21 — Cleanup branch: legacy recorder removal and migration order
+
+The cleanup branch made a second change after the original visual Record-screen removal. Commit `4ca8e26` (“Remove retired Record screen and legacy recorder”) deleted the hidden legacy DOM and the global `finishRec()` from `index.html`. But `crt.js` still assigned `rec.onstop=finishRec` in `beginRec()`, with no local finalizer defined. This left recording completion pointing at a function that had just been deleted.
+
+The integration was restored in stages: `e9e3eab` reconnected CRT redraw to `renderAll()`; `7a312e5` restored a no-op `renderRecord()` as a shared refresh hook; and `e391148` moved recorder state and the full finalization pipeline into `crt.js`. That finalizer now stops mic tracks, decodes/downmixes/normalizes the take, updates app state, applies chopping, refreshes audio, and starts CRT sing-back.
+
+**Decision:** Keep the product direction—CRT is the only visible Record experience. The failure was in migration order and ownership: the legacy finalizer was deleted before CRT had its replacement. The current branch now has CRT-owned capture/finalization and no old Record DOM or global finalizer. Do not roll back the CRT-only experience solely because of that intermediate failure. Continue to investigate Buddy rendering separately with the deployed diagnostic; it is a distinct lifecycle problem.
