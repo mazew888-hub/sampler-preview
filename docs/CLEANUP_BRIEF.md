@@ -54,6 +54,16 @@ The initial removal went too far: the application failed to load. The subsequent
 
 **Confirmed detail:** Investigation had already begun and findings existed before the first removal. Those prior findings must be recovered and reviewed before deciding what the first edit should have been. We must not treat the implementation commit as the starting point of the project history.
 
+### Question 5 — Where were the pre-removal investigation findings recorded?
+
+**Options offered:** A. Earlier commits/code changes. B. Previous ChatGPT conversations. C. `IMPLEMENTATION_AUDIT.md` or `DECISION_LOG.md`. D. A combination. E. Somewhere else.
+
+**User answer (verbatim):**
+
+> D
+
+**Confirmed detail:** The investigation trail is distributed across earlier commits/code changes, prior ChatGPT conversations, and the audit/decision documents. Recovery must cross-reference all three; no single source should be assumed complete.
+
 ## Guardrails while reconstructing intent
 
 - Do not assume the objective was merely to hide the old Record screen.
