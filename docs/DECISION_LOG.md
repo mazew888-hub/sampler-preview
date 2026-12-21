@@ -139,3 +139,12 @@ These are user-observed reports, not confirmed code causes. Preserve the distinc
 ## 2026-12-21 — Buddy render diagnostic deployed
 
 GitHub Pages workflow run 50766581649 completed successfully for preview commit a2b5b67327fa1791e114e8f8c2d1601c0eb5a8d9, which contains the buddycheck7 sprite/render instrumentation and matching cache-busted index.html. The diagnostic is deployed; device verification of its output is still pending. A later documentation-only Pages run 50766788083 was in progress at the time of this entry and does not change the diagnostic runtime.
+
+
+## 2026-12-21 — Clarified pre-countdown beep sequence
+
+The user clarified the exact observed startup sequence: after the title screen, the Buddy jumps from the title logo to the top-left position, lands, sits still briefly, an isolated beep plays, and only then does the countdown begin.
+
+**Interpretation:** The beep is perceived as an unexplained cue because it is not synchronized with the Buddy's jump, landing, or another visible action. Treat this as a startup-sequence audio/presentation issue, not as a generic recording beep.
+
+The previously identified old-take poof tone remains only a possible code lead. The exact startup path and tone source have not been established. Trace the title-to-CRT startup and countdown scheduling before changing or removing any sound. Preserve any intentional audio cue that has a clear gameplay or interaction purpose; the goal is to remove or reposition only the orphaned cue.
