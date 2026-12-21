@@ -660,3 +660,88 @@ No further Buddy diagnostic or compensating runtime patch should be added by def
 5. Update this handoff with evidence and the next action. Do not branch into Buddy polish or other secondary symptoms unless the evidence connects them to the primary objective.
 
 **Immediate next action:** obtain the user's confirmation of which of the two distinct starting points above they mean. No runtime change is authorized or planned before that is clear.
+
+
+---
+
+# Current Session Handoff — 2026-12-21 (single objective confirmed)
+
+## The one objective — confirmed by the user
+
+The user explicitly confirmed that the work is to address **both**:
+1. The old app screens showing through the CRT at startup.
+2. The underlying cleanup concern: genuinely unused and unseen elements or processes still firing while the visible application is running.
+
+The user's scope clarification:
+
+> “The fact that there are layers of unused and unseen things firing off at the same time as the visible app is a concern. It does not mean that we rip out code that makes the current app function or any of the scripts that are running to maintain the current application. What it means are actually unused elements and cleaning that up.”
+
+**This is the only active objective.** Do not work on save slots, Continue, Gallery, Buddy visibility, audio/presentation polish, other mode issues, or any unrelated problem until the user confirms this objective is resolved. Record unrelated findings if necessary, but do not act on them.
+
+## Success criteria
+
+- The old underlying screens no longer show through the CRT during startup or while the CRT is the visible experience.
+- Genuinely unused/obsolete hidden elements and their unnecessary activity are removed or prevented from running.
+- Current application behavior and all required scripts, shared services, state, render hooks, timers, and dependencies continue to work.
+- No new chain of regressions is accepted as cleanup progress.
+- The user verifies the result in the preview/device before the task is called resolved.
+- No unrelated work begins before the user confirms resolution.
+
+## Required distinction
+
+Classify each item before changing it:
+
+1. **Active shared infrastructure — preserve.** Functions, scripts, state, audio services, callbacks, timers, render hooks, and lifecycle code that current visible features depend on.
+2. **Legitimate mode-specific functionality — preserve, but make appropriately inactive when its mode is inactive if safe.** A real mode's UI or feature is not obsolete merely because it is hidden behind the CRT.
+3. **Genuinely unused legacy elements/activity — cleanup candidates.** Confirm no active call sites, state ownership, feature dependency, or lifecycle responsibility before removal or deactivation.
+4. **Uncertain/shared dependency — do not remove yet.** Trace it until its owner and consumers are known.
+
+Hiding an element is not proof that its work stops. A loop running continuously is not proof that it is safe to delete. A feature that is inactive should not perform needless work, but its required implementation must remain available when that feature is used.
+
+## Work completed in this session — source investigation only
+
+**Repository/branch:** mazew888-hub/kids-sampler, cleanup/record-legacy-removal. The companion repository is mazew888-hub/sampler-preview on the same branch.
+
+- Re-read the canonical workflow, implementation audit, and decision log from both repositories. The workflow and decision log contents were reviewed; the implementation audit's full chronological history and latest handoff were inspected.
+- Confirmed the prior handoff's ambiguity is resolved: the user chose the CRT bleed and hidden/unused background activity as one combined cleanup objective, not the separate product roadmap.
+- Compared index.html, crt.js, and boot.js at pre-removal checkpoint c3ba76201c0802f1e575c9880c78abacb37f0f7e and current cleanup branch.
+- Current index.html hides #fit while html.tv is active. This is a visibility rule, not proof that JavaScript activity in that subtree stops.
+- Current source contains persistent animation loops in index.html, including vloop, eqLoop, paintLoop, djLoop, and ringLoop; some are mode-gated internally, while others perform recurring work regardless of the active mode. The exact dependency and cost of each has not yet been established.
+- crt.js has its own frame loop that exits without rescheduling when the CRT root is hidden; this is an example of an existing lifecycle gate, not proof that all other loops should use the same implementation.
+- A global diagnostic recorder/monitor was added near the top of current index.html; it instruments AudioContext creation and audio source starts and samples audio/performance activity for a limited period. Its ongoing necessity and dependencies need review before deciding whether it should remain, be opt-in, or be removed.
+- Many other intervals are explicitly tied to active audio/recording/transport or diagnostics. They must not be called obsolete without tracing start/stop ownership and consumers.
+- No runtime code was changed, deployed, or merged during this investigation. This is analysis, not a completed fix.
+
+## Evidence status
+
+**User-confirmed:** old underlying screens show through the CRT; the user is concerned that unused hidden layers/elements continue firing; preserve scripts and code required by the current application; clean up genuinely unused elements only.
+
+**Source-discovered:** the #fit subtree is hidden with CSS under html.tv; persistent animation loops and intervals exist in the app source; some are mode-gated and some are not; CRT's own loop checks its root visibility; a global diagnostic monitor is present.
+
+**Not yet established:** which specific loops materially contribute to the visible bleed; which hidden elements are truly unused; which loops are needed for shared state/audio synchronization; which loops can be paused safely by mode or CRT visibility; whether the global monitor is still required; the exact first runtime change that introduced the observed bleed; device reproduction on the candidate baseline.
+
+## Baseline and investigation anchors
+
+- c3ba76201c0802f1e575c9880c78abacb37f0f7e: pre-visual-Record-removal checkpoint candidate; contains source comment documenting old screens drawing beneath CRT and showing through at startup. Not yet confirmed as device-verified known-good.
+- ca5f783ca10551712315141306f34e295a2021bc: first visual Record-screen removal; distinct from the broader hidden-screen rendering issue.
+- 4ca8e26b2b2a: later cleanup removal of hidden legacy Record DOM and finalizer before CRT ownership was restored. Do not treat this as the whole cleanup objective.
+- Current source inspection found the #fit CSS hide and the loop inventory described above. This does not yet identify the first causative change or prove that any particular loop is safe to remove.
+
+## Regression firewall — explicitly out of scope
+
+Do not pursue:
+- Save slots, Continue restoration, or Gallery.
+- Buddy arrival/visibility, FRESHOPEN, POOF.buds, arrived[i], or buddycheck diagnostics unless direct evidence shows they block the confirmed cleanup objective.
+- Lift masking, audio/light timing, rainbow geometry, falling fragments, or pre-countdown beep.
+- Unrelated mode redesign, polish, or broad architecture refactoring.
+- Further removal of current mode screens or shared scripts based only on their being hidden.
+
+If an unrelated defect appears, log it briefly as out of scope and continue the current investigation.
+
+## Next single action
+
+Build a source-backed ownership/lifecycle inventory for every persistent loop and recurring timer in the current index.html, crt.js, and boot.js: record its purpose, what it reads/writes, which visible feature owns it, when it starts, how it stops, whether it is gated by active mode/CRT visibility/page visibility, and whether it has live consumers while CRT is active. Compare that inventory to the pre-removal checkpoint and relevant history. From that evidence, identify only the truly unnecessary activity and the smallest safe change. **Do not edit runtime code until that inventory identifies a specific target and its dependencies.**
+
+## Session discipline
+
+At every material milestone, update this handoff in both repositories. Keep the original objective at the top of the active plan. Do not switch objectives because a new symptom is easier to inspect. Do not claim progress until a cleanup is implemented and its success criteria are verified. No runtime changes, deployment, merge, or protected-branch changes are authorized by this handoff.
