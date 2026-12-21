@@ -999,7 +999,7 @@ async function crtSingBack(){const run=++singCancel;if(M.mode==='stopped'&&stopD
   if(fresh)await new Promise(r=>setTimeout(r,520));if(run!==singCancel)return;
   bubble('LISTEN!');
   // TEMP: report timer, run, and mode state even if sing-back was cancelled or changed mode.
-  setTimeout(()=>{const active=run===singCancel,mode=M.mode,recording=!!rec;const d={timer:'fired',run,active,mode,recording,pads:S.pads.length,arrived:arrived?arrived.slice():null};console.info('[CRT Buddy diagnostic] watchdog',d);bubble('D'+(active?'=':'!')+mode.toUpperCase().slice(0,3)+(recording?'R':''))},3000);
+  // Report after the complete sing-back and landing sequence, not three seconds into it.
   const atT=(t,fn)=>setTimeout(()=>{if(run===singCancel&&!rec)fn()},Math.max(0,(t-a.currentTime)*1000));
   let T=a.currentTime+.45;
   /* 17 Dec (#38, voice): the BUDDY is the star and he is the backup singer. Per sound: a bracket bloops on around it, that bloops the
@@ -1014,6 +1014,8 @@ async function crtSingBack(){const run=++singCancel;if(M.mode==='stopped'&&stopD
       addFx(.5,q=>ring(L.mic.x,L.mic.y,22+34*eout(q),col,3*(1-q)+.6,.45*(1-q)))}));   // backup singer: small rings in the buddy's colour
     atT(t0+LEAD+b.duration,()=>{lit[i]=0;face='listen';drawStatic()});
     T=t0+LEAD+b.duration+.25});
+  const reportDelay=Math.max(3000,(T-a.currentTime)*1000+2450);
+  setTimeout(()=>{const active=run===singCancel,mode=M.mode,pads=S.pads.length,ready=arrived?arrived.filter(Boolean).length:0,hidden=Object.keys(POOF.buds||{}).filter(k=>POOF.buds[k]).length,visible=BUD.list?BUD.list.length:0,geo=S.pads.reduce((n,_,i)=>n+(segsOf(i).length?1:0),0),d={timer:'after-sing-back',run,active,mode,pads,ready,hidden,visible,geo,fresh:FRESHOPEN};console.info('[CRT Buddy diagnostic] final',d);bubble('D'+(active?'=':'!')+mode.slice(0,1).toUpperCase()+ready+'/'+pads+'H'+hidden+'V'+visible+'G'+geo)},reportDelay);
   atT(T+1.5,()=>{face='cheer';react('s_finish',1300);bubble('YAY!');M.hop=q12(now());M.hopA=1;SFX.sing();
     // 17 Dec beat 10: all the buddies hop together ONCE, like a bow, and the heart box glows on it
     S.pads.forEach((_,i)=>{if(run===singCancel&&i<8){BUD.react[i]={t0:now(),side:0}}});
