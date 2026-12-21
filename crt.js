@@ -497,6 +497,8 @@ function drawStatic(){prep();const hero=M.mode==='hero',quiet=hero||FRESHOPEN||[
 let budsBuilt='';const BUD={react:{},faceOv:{}};
 /* 17 Dec draft: the old take POOFS away piece by piece: each puff hides the sound bars under it, and each buddy vanishes in its own puff */
 function budsHidden(){return FRESHOPEN||['intro','hero','rec','stopped','count','leap'].includes(M.mode)}
+// Visibility gate for the seated Buddy layer: sing-back keeps each Buddy hidden until arrived[i] is true.
+// The temporary in-flight pop-up/rainbow travel is drawn separately through fx; BUD.list is only the seated layer.
 function drawBuddies(){if(budsHidden()){BUD.list=[];for(let i=0;i<8;i++){imgHide('b'+i);imgHide('bb'+i)}budsBuilt='';return}
   BUD.list=[];for(let i=0;i<8;i++){if(i>=S.pads.length||(arrived&&!arrived[i])){imgHide('b'+i);imgHide('bb'+i);continue}
     const ov=BUD.faceOv[i],[e0,m0]=budFaceKeys(i),sp=budSpriteSp(colOf(i),L.bud,ov?ov[0]:e0,ov?ov[1]:m0);BUD.list.push([i,sp]);
@@ -991,6 +993,7 @@ async function crtSingBack(){const run=++singCancel;if(M.mode==='stopped'&&stopD
     addFxB(.8,q=>{const k=q<.36?eout(q/.36):1-ease((q-.36)/.64);return streak(L.LA,Le,'#FFD9A0',2+5*k,.6*k)});
     await new Promise(r=>setTimeout(r,290));if(run!==singCancel)return}
   const fresh=M.mode==='stopped';
+  // Arrival lifecycle: reset all pads to not-arrived; drawBuddies() hides them until ride() animates or falls back.
   M.mode='sing';Lr.TOP.innerHTML='';Lr.TOP._h='';arrived=S.pads.map(()=>false);lit={};drawStatic();
   if(fresh){SFX.land();noise(.12,.12,3200);shake={t:now(),a:2.4};
     S.pads.forEach((p,i)=>{if(p.lib)return;const col=COLORS[colOf(i)][0];for(const g of segsOf(i))for(const [x,real] of [[g.xa,g.starts],[g.xb,g.ends]])if(real){const h=54*L.k;
@@ -1021,6 +1024,9 @@ async function crtSingBack(){const run=++singCancel;if(M.mode==='stopped'&&stopD
     S.pads.forEach((_,i)=>{if(run===singCancel&&i<8){BUD.react[i]={t0:now(),side:0}}});
     {const T_=L.tile;if(T_)addFx(.9,q=>{const e=eout(q);return `<circle cx="${T_.x.toFixed(1)}" cy="${T_.y.toFixed(1)}" r="${(T_.s*(.7+.9*e)).toFixed(1)}" fill="#FF4D8D" opacity="${(.35*(1-q)).toFixed(2)}"/>`+ring(T_.x,T_.y,T_.s*(.6+1.1*e),'#FF8FB8',5*(1-q)+1,1-q)})}
     setTimeout(()=>{if(run!==singCancel)return;face='happy';M.mode='rest';revealUI();react('rest_ready',2500);const pads=S.pads.length,audio=bufs.filter(Boolean).length,geo=S.pads.reduce((n,_,i)=>n+(segsOf(i).length?1:0),0),hidden=Object.keys(POOF.buds||{}).filter(k=>POOF.buds[k]).length,ready=arrived?arrived.filter(Boolean).length:0,visible=BUD.list?BUD.list.length:0,d={pads,audio,geo,hidden,ready,visible,mode:M.mode,fresh:FRESHOPEN};console.info('[CRT Buddy diagnostic]',d);bubble('B'+pads+'/'+audio+'/'+geo+' H'+hidden+' V'+visible);arrived=null},1400)})}
+// Sing-back arrival path: with a current run and a first sound segment, animate source -> rainbow -> slot.
+// IMPORTANT: the early return below is a DIRECT REVEAL, not an animation. Its combined condition currently
+// conflates missing first-segment geometry with a stale/cancelled run; diagnose those causes separately.
 function ride(i,run,hang=0){const g=segsOf(i)[0];if(!g||run!==singCancel){if(arrived)arrived[i]=true;budsBuilt='';drawBuddies();return}
   const col=COLORS[colOf(i)][0],La=Lnear((g.xa+g.xb)/2,g.cy),Lb=L.lslot[i],dir=Lb>=La?1:-1;let dd=hang?Math.max(.3,Math.min(.42,Math.abs(Lb-La)/1600)):Math.max(.5,Math.min(1.05,Math.abs(Lb-La)/1000))+.1,   /* 17 Dec draft: in sing-back the ride home is quicker, so it's done before the next bracket */
     [sx,sy]=L.slots[i];
