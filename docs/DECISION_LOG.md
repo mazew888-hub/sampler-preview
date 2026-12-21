@@ -94,6 +94,49 @@ The first reconstruction also left the nine-destination set unresolved and treat
 This correction supersedes the earlier grouped roster language in the reconstruction. Tunes is melodic pattern-building from Buddy sounds; Piano is direct instrument/keyboard play and includes the discussed singing/pitch-practice experience. Their exact cross-mode connections can be defined later without merging their identities.
 
 
+## 2026-12-20 — Record cleanup and preview validation
+
+The retired standalone Record screen and legacy recorder/editing path have been removed on the isolated `cleanup/record-legacy-removal` branch. The CRT remains the Record experience and continues to use shared microphone/audio helpers needed by CRT recording and Piano singing practice.
+
+Preserved dependencies include `getMic()`, `primeSpareAudio()`, `freshAudio()`, CRT `autoChop/applyChop`, undo state and `undoTake()`, the `renderRecord()` refresh hook and its original position in `renderAll()`, and the CRT wrapper that redraws through that hook. The CRT undo pointer now calls `undoTake()` directly rather than invoking the removed hidden Record-screen button.
+
+A trim interaction refinement was also made in `crt-edit.js`: releasing a trim-edge drag plays the newly selected span once; tapping the highlighted span plays it once; Buddy taps continue to play their sound once. This is a one-shot audition, not continuous looping. The user clarified that the expected behavior is playback once after release and on tapping either the highlighted range or Buddy.
+
+### Preview deployment incident and resolution
+
+A separate repository, `mazew888-hub/sampler-preview`, was used to host a safe GitHub Pages preview. Its Pages source is the `cleanup/record-legacy-removal` branch at the repository root. The first deployed preview displayed a black page on the user's phone. Inspection found a missing closing `</style>` tag in `index.html`; the preview-only correction was committed as:
+
+- Repository: `mazew888-hub/sampler-preview`
+- Branch: `cleanup/record-legacy-removal`
+- Commit: `9ab5032fa6bf1eadedc663affe10c93d22bef6ed`
+- Message: `Restore missing style closure in cleanup preview`
+- GitHub Actions Pages deployment run: `50747430613` (completed successfully)
+- Preview: https://mazew888-hub.github.io/sampler-preview/?v=9ab5032
+
+The user confirmed on 2026-12-20 that the cache-busted preview now loads (“Works!”). This confirms page startup/rendering on the user's phone, but does **not** yet constitute a full functional regression pass. The style-tag correction currently exists in the separate preview repository; do not assume it has been ported to `kids-sampler` cleanup branch.
+
+### Current change-control position
+
+- Original `kids-sampler/main` and `release` remain untouched at the original checkpoint.
+- The cleanup work remains isolated on `cleanup/record-legacy-removal`; its draft PR is not merged.
+- The separate preview repository is for validation only and is not the source of truth.
+- Do not merge or port changes to the live/default branch until the focused device regression pass is complete and the preview-only HTML correction has been reconciled against the canonical cleanup branch.
+
+
+## 2026-12-20 — Preview fix reconciled into cleanup branch
+
+After the user confirmed that the cache-busted GitHub Pages preview loaded successfully, the exact missing `</style>` closure was compared between the preview and canonical cleanup branch. The only difference in the relevant location was the missing closing tag immediately before `<div id="fx"></div>`. The same correction has now been applied to `kids-sampler` on `cleanup/record-legacy-removal` in commit `69b74746fc5757a257cbccf0e433c1948551b3f5`. This remains isolated from `main` and `release`.
+
+
+## 2026-12-20 — CRT recording-start failure found during preview test
+
+The user reports that the CRT Record stage reaches the microphone interaction but recording does not start: the microphone remains idle, no rainbow appears, and no on-screen error is shown.
+
+Source comparison between the original checkpoint and cleanup branch found no changes to the CRT `startFlow()` sequence, shared `getMic()`, or startup `primeMic()`. The recording flow awaits `getUserMedia()` before showing its countdown; a pending permission request would therefore leave the CRT apparently idle without reaching the normal rejection message. This is a diagnostic hypothesis, not a confirmed root cause.
+
+The recording-start manual test is now marked failed. The cleanup PR must remain unmerged until this is diagnosed and the full recording path passes on device.
+
+
 ## 2026-12-21 — CRT Buddy visibility restored; sing-back travel animation still unresolved
 
 The user retested the deployed `buddycheck6` preview and reports that Buddies now appear after a delay, but do not visibly animate into their positions. This is a real improvement over the prior empty/hidden state: Buddy rendering eventually occurs. It does **not** yet prove that the intended travel animation is running.
@@ -182,3 +225,7 @@ The latest source comparison changes the priority of the investigation. The earl
 **Decision:** Stop adding Buddy diagnostics and compensating visibility patches. Reassess the intended fresh-open behaviour first, then decide whether the global gate is too broad or whether the startup/playback contract needs a different state transition. Do not change runtime code until that decision is clear and the intended behaviour is compared with the earlier checkpoint. `POOF.buds` and `arrived[i]` remain distinct lifecycle mechanisms, not reasons to patch the current symptom independently.
 
 **Evidence status:** source-discovered mechanism; strong hypothesis; device state not yet verified. No runtime changes made.
+
+## 2026-12-21 — Decision log reconciliation
+
+Compared the complete decision logs on `cleanup/record-legacy-removal` in `kids-sampler` and `sampler-preview`. Restored the December 20 Record cleanup, preview deployment incident/resolution, and CRT recording-start failure history that was present in the `kids-sampler` log but absent from `sampler-preview`. Retained the existing Buddy-visibility entries; the comparison found no additional preview-only decision-log entries. Both repositories now carry the same chronological decision record. This documentation reconciliation changes no product decisions and no runtime code.
