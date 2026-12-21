@@ -427,3 +427,22 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 - Bumped the CRT script cache key to `buddycheck5` in both cleanup branches.
 - **Deployment status:** Source and preview changes are committed; the new preview deployment must complete successfully before another device test. The previous `D=SIN` result applies to the prior deployed diagnostic build, not this fix.
 - Keep `main` and `release` untouched; keep the cleanup PR draft and unmerged.
+
+
+## 25. CRT Buddy delayed visibility; arrival animation not observed (2026-12-21)
+
+**User retest after successful `buddycheck6` deployment:** Buddies now appear after a period of time, but the user does not see them animate into their positions. This confirms eventual Buddy visibility/rendering has improved; it does not establish that the intended travel animation is playing.
+
+**Relevant lifecycle found in source:**
+1. `crtSingBack()` switches to `sing`, resets `arrived` to false for every pad, and schedules one `ride(i, run, ...)` call per usable recorded buffer.
+2. `drawBuddies()` excludes any Buddy whose `arrived[i]` flag is false. This is the visibility gate.
+3. `ride(i, run)` obtains the first segment from `segsOf(i)[0]`. With geometry and a current run, it creates the Buddy pop-up, rainbow-travel energy, and landing effects; the landing callback marks the Buddy arrived and redraws it.
+4. If the segment is missing **or** the run token is stale, `ride()` currently takes a shared fallback branch: mark arrived, rebuild the Buddy list, and draw directly at the final slot. That path intentionally bypasses the travel animation. The two reasons are conflated in the current condition.
+
+**Leading hypothesis:** The reported delayed stationary appearance is consistent with the direct-reveal fallback, especially if the per-Buddy first segment is absent. This is not confirmed. The existing aggregate `geo` diagnostic counts pads with any segment; it does not prove that each individual Buddy has the specific first segment needed by `ride()`, nor does it identify which fallback reason was taken.
+
+**Next diagnostic work:** Split and log the fallback reasons per Buddy (missing segment versus stale run), and capture the per-pad first-segment availability alongside the scheduled ride and effect timing. Inspect whether the effects are created and remain active through the render loop. Only then decide whether the fault is geometry, scheduling/run cancellation, or effect rendering.
+
+**Maintainability action:** Add source comments and a focused Buddy-flow note documenting the lifecycle, the visibility gate, the direct-reveal fallback, and the distinction between intended animated arrival and fallback reveal. Comments are explanatory only; no runtime behavior is changed in this documentation pass.
+
+**Status:** Buddy visibility has improved; animated arrival remains unresolved. No new user test is requested until a meaningful diagnostic/code change is deployed. Keep source and preview synchronized on `cleanup/record-legacy-removal`; do not touch `main` or `release`.
