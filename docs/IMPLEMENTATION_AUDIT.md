@@ -611,3 +611,52 @@ The same checkpoint contains a separate cream `#splash` / `#splashimg` / `#splas
 **Recovered distinction:** (1) old cream startup splash; (2) underlying app screen layer continuing to draw beneath the CRT; (3) retired standalone Record screen. Treat these as separate findings. “Hidden” does not mean “unused,” and “still drawing” does not mean “safe to delete.” The original cleanup scope must be reconstructed before choosing removal boundaries.
 
 Evidence: checkpoint `c3ba76201c0802f1e575c9880c78abacb37f0f7e`, `index.html` line 16 and lines 53–55; Record-screen removal commit `ca5f783ca10551712315141306f34e295a2021bc`.
+
+---
+
+# Current Session Handoff — 2026-12-21
+
+## Original objective and scope — requires one explicit confirmation
+
+The records contain two distinct starting points that must not be conflated:
+
+1. **Technical startup/rendering issue:** recovered source evidence at checkpoint `c3ba76201c0802f1e575c9880c78abacb37f0f7e` says the old app screens beneath the CRT were continuing to draw and showed through at startup. The same checkpoint has a separate old cream splash overlay that was later removed because it flashed before the CRT start screen. These are separate rendering/lifecycle concerns. The exact original user-reported symptom and success criteria need to be confirmed before choosing a fix.
+2. **Product-level implementation gaps:** the initial audit identified three save slots, exact Continue restoration, and a dedicated audiovisual Gallery as major gaps against confirmed product decisions. These are a separate product roadmap, not the same technical startup issue.
+
+The confirmed product decision that CRT is the only visible Record experience is a desired outcome. The historical cleanup/removal implementation is not itself the objective and must not be defended merely because work has accumulated around it.
+
+## Current repository state
+
+- Source: `mazew888-hub/kids-sampler`, branch `cleanup/record-legacy-removal`, latest documentation commit before this handoff: `ef7f2a9bc228a81e0cd9393e10bc125f4879b3d4`.
+- Preview: `mazew888-hub/sampler-preview`, branch `cleanup/record-legacy-removal`, latest documentation commit before this handoff: `2d7d446c883fe74ad65d9c7bfc04ca79cc34e44b`.
+- `PROJECT_WORKFLOW.md`, `IMPLEMENTATION_AUDIT.md`, and `DECISION_LOG.md` were reread in both repositories in this session. The three canonical records were aligned before this handoff update.
+- Eight runtime files were verified byte-identical across source and preview.
+- `main` and `release` remain untouched.
+- Draft PR #1 remains open and unmerged. No runtime code, deployment, or merge was performed in this session.
+
+## Regression firewall — do not let these replace the original objective
+
+The following are later issues or consequences in the cleanup/diagnostic chain, not automatically the primary task:
+- The intermediate missing `finishRec()` dependency introduced during the legacy-recorder deletion sequence. It was later restored in CRT; do not reopen it without new evidence.
+- Buddy arrival/visibility behavior, including `FRESHOPEN`, `POOF.buds`, `arrived[i]`, and the buddycheck diagnostics. These need not be chased unless they directly block the confirmed original objective or the user reprioritizes them.
+- Lift masking, audio/light timing, preview geometry parity, falling fragments, and the pre-countdown beep. They are separate reported observations with different priority and evidence status.
+- The draft PR's broad Record cleanup scope. Do not continue expanding it simply because it is the active branch.
+
+No further Buddy diagnostic or compensating runtime patch should be added by default. First establish the original problem and trace the first relevant divergence from the known-good baseline.
+
+## Baseline and first investigation targets
+
+- `c3ba76201c0802f1e575c9880c78abacb37f0f7e` is the pre-visual-Record-removal checkpoint candidate. It is not yet established as a device-verified known-good release.
+- `ca5f783ca10551712315141306f34e295a2021bc` is the first visual Record-screen removal in the reconstructed history.
+- `4ca8e26b2b2a` is the later cleanup commit that removed hidden legacy DOM and the legacy finalizer before the finalizer was restored in CRT. The later ownership repair is recorded in this audit.
+- Before changing code, compare the earliest relevant baseline to the first change that actually addresses the confirmed original symptom. Map render loops, screen ownership, visibility/lifecycle, and CRT layering. Do not infer that deleting hidden screens is the only or safest solution.
+
+## Forward plan
+
+1. **Confirm the primary starting issue:** is the task we must return to the CRT startup visual bleed / underlying screens drawing beneath the CRT, or the separate product-level gaps (save slots, exact Continue, Gallery)?
+2. For the confirmed technical startup issue, reconstruct the exact original observation and success criteria from the baseline/history; identify the first divergence and determine whether the existing cleanup change addressed the cause or merely removed one visible layer.
+3. Build a minimal ownership/rendering map and propose one isolated solution. Preserve mode functionality and shared state; do not delete a hidden screen until its rendering and feature ownership are understood.
+4. Only after the plan is agreed, make one targeted change, review the complete diff, run focused checks, deploy preview if authorized, and request one meaningful device verification.
+5. Update this handoff with evidence and the next action. Do not branch into Buddy polish or other secondary symptoms unless the evidence connects them to the primary objective.
+
+**Immediate next action:** obtain the user's confirmation of which of the two distinct starting points above they mean. No runtime change is authorized or planned before that is clear.
