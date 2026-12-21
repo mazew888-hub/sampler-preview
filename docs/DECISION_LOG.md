@@ -112,3 +112,10 @@ The user retested and now reports a regression from the immediately preceding te
 Source inspection shows the seated Buddy path has multiple independent stages: `budsHidden()` gates the whole layer; `drawBuddies()` builds `BUD.list` and requests Buddy sprites; `animBuddies()` places each sprite through `imgAt()`; and the sprite helper can return `null` while an image is pending or after a load error. The current diagnostic reports list counts but not sprite load success or actual image-element visibility. The temporary VFX layer is separate, so working click VFX does not prove the Buddy image path works.
 
 This is now the active regression and supersedes the previous assumption that Buddies merely arrive late. No root cause is confirmed. The next diagnostic must report, per Buddy, the visibility-gate result, render-list membership, sprite cache/pending/error/load state, and image element display/src state. Also capture `FRESHOPEN` and `POOF.buds` state. Do not ask the user to retest until this diagnostic change is committed to both repos and the preview deployment succeeds.
+
+
+## 2026-12-21 — Buddy render-path instrumentation added
+
+After the user reported that Buddies were absent while click VFX and audio still worked, added diagnostic-only tracking for the seated Buddy image path. Sprite lifecycle now distinguishes loaded, pending, error, and font-blocked states. A per-Buddy snapshot records visibility gates, arrival/poof state, render-list membership, and actual image-element completion/visibility/geometry. The end-of-sing-back diagnostic bubble now includes image and sprite counts, with per-Buddy detail in the console.
+
+This is instrumentation only; no runtime rendering or animation behavior was intentionally changed. The preview cache key is buddycheck7. Both source and preview branches were updated. Deployment and device verification remain pending.
