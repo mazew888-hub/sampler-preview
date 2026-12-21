@@ -173,6 +173,225 @@ The current app uses an iframe for Beats, Drums, and Jam. The parent app hides w
 **Audit integrity note:** Findings above are based on source inspection of the current default branch, not runtime/device testing. Absence in the inspected paths is recorded as “not found,” not proof that no related implementation exists elsewhere.
 
 
+## 8. Record legacy-removal cleanup — branch-specific audit (2026-12-20)
+
+**Scope:** Isolated branch `cleanup/record-legacy-removal`; not the original default or release branch.
+
+### Changes made
+
+- Removed the retired standalone Record screen markup, its hidden compatibility controls, Record-only CSS, legacy microphone/MediaRecorder pipeline, waveform rendering, and drag-to-bin editing code from `index.html`.
+- Removed the empty legacy screen from routing and the old Record-route waveform draw call.
+- Retained the CRT as the Record experience; the CRT's `cur === 'record'` visibility contract and `recHero` startup behavior remain.
+- Retained shared microphone/audio helpers required by CRT recording and Piano singing practice: `getMic()`, `primeSpareAudio()`, and `freshAudio()`.
+- Retained CRT sound segmentation/editing and undo dependencies: `autoChop()`, `applyChop()`, `undoStack`, `snap()`, and `undoTake()`.
+- Retained the `renderRecord()` no-op refresh hook and its original position in `renderAll()`. The CRT render wrapper still uses this hook to redraw at the established point in the render sequence.
+- Changed the CRT undo pointer path to call `undoTake()` directly instead of invoking the removed hidden `#undo` control.
+- Updated trim audition behavior in `crt-edit.js`: on release after moving a trim edge, audition the selected span once; tapping the highlighted range auditions it once; tapping the Buddy continues to audition once. This is not continuous looping.
+
+### Source-level verification performed
+
+- Retired Record DOM IDs and old Record-only CSS selectors were checked for removal.
+- Legacy recorder/waveform/drag-edit code paths were checked for removal.
+- Shared microphone helpers, CRT chop/edit, undo state, startup flags, routing, render hook ordering, and CRT redraw wrapper were checked for preservation.
+- References to removed hidden controls were checked; the CRT undo path was updated to avoid the removed button.
+- JavaScript syntax compilation passed for the seven inline scripts inspected across `index.html`, `crt.js`, `boot.js`, `crt-edit.js`, and `crt-lib.js`.
+- No automated test suite or browser-test configuration was found in the inspected repository.
+
+### Preview-only startup correction
+
+The separate Pages preview initially showed a black screen. A missing closing `</style>` tag was found and corrected in the preview repository's `index.html` immediately before the `#fx` element. The preview commit `9ab5032fa6bf1eadedc663affe10c93d22bef6ed` deployed successfully (Actions run `50747430613`). The user then confirmed that the preview loads on their phone.
+
+**Important boundary:** This HTML correction was made in `mazew888-hub/sampler-preview`, not yet in this canonical repository branch. Compare the exact markup and tag order before porting it; do not infer that balanced tag counts alone prove correct placement.
+
+### Test status and remaining work
+
+| Test / check | Status |
+|---|---|
+| Preview deploy completed | Passed |
+| Preview loads on user's phone | Passed — user confirmed |
+| Source-level cleanup checks | Passed |
+| JavaScript syntax compilation | Passed |
+| CRT startup and opening interaction | Not yet functionally regression-tested |
+| Record a new take | Not yet regression-tested |
+| Trim-edge release plays selected span once | Not yet regression-tested on device |
+| Tap highlighted span plays once | Not yet regression-tested on device |
+| Tap Buddy plays once | Existing behavior; recheck in regression pass |
+| Buddy audio across other modes | Not yet regression-tested |
+| Save/reopen creations | Not yet regression-tested |
+| Preview-only style correction reconciled into canonical cleanup branch | Pending |
+| Final PR review / merge | Pending; do not merge yet |
+
+The user's statement that the preview “Works!” refers to the page loading, not completion of the functional checklist above. Keep source inspection, deployment status, and device-tested behavior clearly distinguished.
+
+
+### Follow-up: canonical cleanup branch startup fix (2026-12-20)
+
+Compared the preview repository's working `index.html` with the canonical `kids-sampler` cleanup branch. The preview contained one additional `</style>` immediately before `<div id="fx"></div>`; this was the confirmed markup difference associated with the black-page fix. Ported that exact correction to `kids-sampler` branch `cleanup/record-legacy-removal` in commit `69b74746fc5757a257cbccf0e433c1948551b3f5`. No changes were made to `main` or `release`.
+
+The preview loading confirmation validates the preview deployment only. The canonical cleanup branch still requires a fresh Pages deployment or equivalent preview and device regression. Do not mark functional Record tests as passed until the user tests them.
+
+
+### 9. CRT recording-start failure observed on device (2026-12-20)
+
+**User-observed result:** The preview reaches the CRT Record stage, but the microphone remains idle when recording should begin. No rainbow appears and no on-screen error is shown. This is recorded as a failed manual test, not a pass.
+
+**Source trace:**
+- CRT tap handling calls `startFlow()`.
+- `startFlow()` awaits the shared `getMic()` / `getUserMedia()` request before it schedules the 3-2-1-GO countdown and calls `beginRec(stream)`.
+- If the microphone request rejects, the code should show “I NEED EARS!”; if the request remains pending, the countdown and recording never begin and no catch message is shown.
+- The corresponding `startFlow()`, `getMic()`, and startup `primeMic()` implementations were compared between `checkpoint/record-before-cleanup-2026-12-20` and `cleanup/record-legacy-removal`; these sections are unchanged. The legacy Record removal did not directly alter this path.
+
+**Leading hypothesis (not confirmed):** The browser microphone request is remaining pending or being blocked during the startup/permission handoff. The startup screen also calls `primeMic()` shortly after the initial press; that permission-preflight interaction should be investigated alongside the later CRT recording request.
+
+**Status:** Recording-start regression reproduced by user. Root cause not yet established. Do not merge. Next diagnostic is to establish whether the browser presents a microphone permission prompt at the point of failure, then instrument or correct the permission handoff without masking errors.
+
+
+### 10. Follow-up: no microphone permission prompt (2026-12-20)
+
+**Additional user observation:** At the failed CRT recording interaction, iOS shows no microphone permission prompt.
+
+**More precise source finding:**
+- The startup `primeMic()` in `boot.js` may set `window.__micOK=true` solely because `navigator.permissions.query({name:'microphone'})` reports `granted`; that path returns without acquiring a live microphone stream.
+- Later, `startFlow()` copies that flag into `MICOK=true` before requesting a stream.
+- The 650 ms “TAP ALLOW!” waiting indicator is conditional on `!MICOK`, so this preflight flag suppresses the only visible waiting feedback even if the subsequent `getUserMedia()` call has not resolved.
+- The actual countdown and `beginRec(stream)` are scheduled only after `getUserMedia()` resolves.
+
+This explains how the CRT can remain visually idle with no permission prompt or waiting message while the stream request is unresolved. It does not yet prove why the request is unresolved on the user's device. The cleanup branch and checkpoint share this same code, so this behavior predates the legacy-screen removal.
+
+**Next diagnostic:** Verify whether the shared microphone capture works from Piano singing practice. That separates a general browser/device microphone problem from the CRT recording flow. No code change has been made pending this check.
+
+
+### 11. Follow-up: live app microphone works; Piano unavailable (2026-12-20)
+
+**Additional user clarification:** The microphone works in the current live app. Piano is temporarily unavailable because it is marked “coming soon” during ongoing updates, so Piano singing practice cannot be used as a diagnostic at this time.
+
+**Diagnostic consequence:** A general microphone hardware failure is unlikely. The remaining comparison is between the live app's working browser context and the preview's failing CRT flow. The earlier stale-readiness-flag finding remains a valid explanation for missing feedback, but it is not by itself proof of the stream-request root cause.
+
+**Next diagnostic:** Establish whether the preview was opened in Safari or in an in-app browser. Browser/webview permission behavior and origin-specific microphone permission can differ even when the application code is identical. No code change has been made; do not merge.
+
+
+### 12. Follow-up: preview opened in Safari (2026-12-20)
+
+**Additional user clarification:** The failing preview was opened in Safari on iPhone, not ChatGPT's in-app browser.
+
+**Diagnostic consequence:** An in-app webview limitation is not the explanation. The live app's microphone works in Safari, but the preview is a different web origin, so its site-specific microphone permission may differ. The unresolved microphone stream request and stale readiness-flag feedback suppression remain the leading code-level concerns; neither is confirmed as the root cause.
+
+**Next diagnostic:** Check Safari's microphone permission for the preview site itself (Safari address-bar aA menu → Website Settings → Microphone). Record whether it is Ask, Allow, or Deny before changing code.
+
+### 13. Follow-up: countdown completes but recording state never appears (2026-12-20)
+
+**Additional user observation:** With Safari's microphone permission for the preview set to **Allow**, the user retested. The CRT displays the full **3-2-1-GO** countdown, but after GO the screen remains unchanged: the microphone sits alone, with no rainbow or recording animation and no visible error.
+
+**Diagnostic correction:** This observation supersedes the earlier leading hypothesis that the preview's getUserMedia() request is still pending before the countdown. The countdown is scheduled only after getMic() resolves, so the stream request has progressed far enough for the flow to reach the post-countdown handoff. The current failure boundary is therefore immediately after GO, at or within beginRec(stream), rather than the initial permission request.
+
+**Source trace / leading hypothesis (not confirmed):**
+- beginRec(stream) creates and starts the MediaRecorder, creates the analyser used for microphone-level/rainbow feedback, connects audio nodes, and only then changes the CRT mode to rec.
+- The inspected sequence has no encompassing error handling around those operations. If an operation throws before the mode change, the countdown can finish while the UI remains on the idle microphone state, with no useful visible error.
+- This sequence is a strong match for the reported symptom, but the exact failing operation has not been identified. The absence of a rainbow alone does not establish whether the recorder, analyser, audio graph, or state transition is failing.
+
+**Status:** Manual device test failed after countdown. Safari microphone permission is confirmed Allow. Initial permission-prompt / pending-request theory is no longer the leading explanation for this specific attempt. Root cause remains unconfirmed. No code has been changed.
+
+**Next action:** On cleanup/record-legacy-removal only, add targeted error handling and diagnostic feedback around the post-GO beginRec(stream) startup sequence. Capture which operation fails and ensure the user sees a clear failure state rather than a silent idle screen. If adding a timeout or handling late asynchronous results, stop any stream tracks that arrive after the attempt has been abandoned. Then deploy a fresh preview and retest on the user's iPhone. Keep main and release untouched; keep the PR unmerged until the full device regression passes.
+
+### 14. Targeted post-GO failure containment added (2026-12-20)
+
+**Change:** Added a try/catch around the GO-to-beginRec(stream) handoff in crt.js on cleanup/record-legacy-removal. If synchronous recorder/audio-graph/initialization work throws, the code now logs the exception with a [CRT] recording-start prefix, stops an active partial MediaRecorder without invoking normal take finalization, stops the acquired stream tracks, clears recorder references, returns the CRT to its resting state, and shows a visible TRY AGAIN! message.
+
+**Scope boundary:** This is diagnostic containment, not a confirmed root-cause fix. It does not yet identify which browser API operation fails; the browser console error will identify the thrown exception on a device with remote inspection available. The normal recording path is unchanged when beginRec() succeeds.
+
+**Commits:** kids-sampler cleanup branch: 1d16448abdedb480bc89961afe99cfa6afe76250. The same handoff guard was copied to the separate sampler-preview repository main branch: d1110dd7da4e38d42bef0bfbb7886b2ab92d7923.
+
+**Verification status:** Source change is present in both branches. Device behavior and JavaScript runtime execution are not yet verified. Preview deployment status is pending confirmation. Do not mark recording as fixed or merge the cleanup PR until the user retests the deployed preview and the remaining regression checklist passes.
+
+**Next:** Confirm the sampler-preview Pages deployment for commit d1110dd7da4e38d42bef0bfbb7886b2ab92d7923, then ask the user to retry one recording. If it still fails, the visible TRY AGAIN! message confirms the guarded startup threw; retrieve the Safari console exception if possible and fix the specific failing operation rather than broadening the workaround.
+
+**Preview branch correction:** The Pages source is `sampler-preview` branch `cleanup/record-legacy-removal`, not `main`. The guard is present on the Pages source branch in commit `3e2f849b2a2b539ffc2aea931aed18ca70be113e`. A temporary copy made on the non-Pages `main` branch was reverted in commit `2626bd0711d8ce7264c718772a4a57991e9a0579`; `sampler-preview` main is back to its prior `crt.js` content. No deployment run was returned for the Pages-branch commit, so deployment is not yet confirmed.
+
+
+### 15. Post-GO startup stage instrumentation (2026-12-20)
+
+**User retest:** After the visible TRY AGAIN! containment was deployed to the preview, the user reports the countdown runs, then the microphone returns to its idle angry-face state with TRY AGAIN!. Tapping the microphone repeats the countdown and returns to the same failure state. This confirms the guarded synchronous `beginRec(stream)` call is throwing on the tested preview; retry is re-entering the same failing startup path.
+
+**Change:** Added a lightweight stage marker immediately before each startup operation. On failure, the Safari-visible bubble now identifies the failing stage: `RECORDER`, `RECORDER START`, `AUDIO CONTEXT`, `MIC SOURCE`, `AUDIO ROUTE`, or `RECORD UI`. The console error also includes the stage and original exception. Existing cleanup of partial recorder state and microphone tracks remains in place. Normal successful recording behavior is unchanged.
+
+**Scope:** This is diagnostic instrumentation, not a root-cause fix. It narrows the failing operation without requiring the user to access Safari's remote console. No root cause is claimed until the stage is reported. Only `cleanup/record-legacy-removal` is changed; `main` and `release` remain untouched. Do not merge until recording and the remaining regression checks pass.
+
+**Next:** Confirm the Pages deployment of the instrumented preview branch, then ask the user to make one attempt and report the exact text after `TRY AGAIN:`.
+
+
+### 16. Safari cache-busting for stage diagnostics (2026-12-21)
+
+**User retest:** After the instrumented preview deployment, the user still reports the original plain `TRY AGAIN!` text rather than `TRY AGAIN: <stage>`. The deployed `crt.js` source contains the stage-specific bubble, so the plain message is inconsistent with the instrumented file being executed.
+
+**Finding:** The HTML loaded `crt.js` from an unversioned URL (`crt.js`). A page-level query string does not guarantee that Safari will re-fetch that separate JavaScript asset. A cached pre-instrumentation `crt.js` is therefore a plausible explanation; it is not yet proven.
+
+**Change:** Add a commit-specific query string to the CRT script URL in both the cleanup source branch and the Pages preview branch: `crt.js?v=3341cdf`. This forces a distinct asset URL for the diagnostic build without changing recording logic.
+
+**Next:** Deploy the preview branch, open the newly versioned preview URL, and make one CRT recording attempt. Report the complete bubble text. If it still says only `TRY AGAIN!`, inspect whether another failure path is rendering that text before changing the recorder again.
+
+**Safety:** No changes to `main` or `release`; PR remains unmerged.
+
+### 17. Maintainability and hidden dependency review (2026-12-21)
+
+**User concern:** The user asked whether it is normal for individual code elements to be this fragile, whether the code should be structured to make dependencies and failures easier to understand, and whether this concern should be tracked.
+
+**Assessment:** Some browser-audio complexity is expected, particularly around iOS Safari microphone permissions, MediaRecorder lifecycle, AudioContext activation, and media-stream routing. However, the cleanup and recording investigation exposed avoidable maintainability risks: shared behavior was not clearly separated from the retired Record UI, dependencies were not obvious from the code boundaries, and a multi-step recording startup could fail without identifying which operation failed. These are not standards we should simply accept as normal.
+
+**Direction:** Treat this as a maintainability work item, not as permission for an immediate broad rewrite. After the current recording failure is diagnosed and the functional regression pass is complete, review the audio/recording architecture with these goals:
+
+- Make feature-specific UI and shared audio services clearly distinct.
+- Make dependencies between CRT, shared microphone capture, audio context, recorder lifecycle, and other modes explicit.
+- Give startup, failure, retry, and cleanup well-defined ownership and state transitions.
+- Preserve original errors and provide stage-specific diagnostics; avoid generic failure handling that hides the cause.
+- Identify shared functions and state before deleting or moving code; document why retained hooks/order dependencies exist.
+- Add focused regression checks for shared behavior before and after changes, especially recording, trim audition, undo, Buddy audio, mode switching, and Piano singing when that mode is available.
+
+**Current diagnostic status:** The cache-busting preview deployment for commit `a57f07837745be2f32ab60e0523555e21d81175d` completed successfully (GitHub Actions run `50752843401`, conclusion `success`). This confirms deployment only; it does not confirm the CRT recording issue is fixed. The next device test must establish whether the visible stage-specific diagnostic is now running and whether recording starts.
+
+**Priority:** Track as a P1 maintainability / regression-risk item. Do not undertake a broad refactor while the current recording failure is unresolved. Keep `main` and `release` untouched and the cleanup PR unmerged until the device regression checklist passes.
+
+
+### 18. CRT failure isolated to MediaRecorder construction (2026-12-21)
+
+**User retest:** On the newly deployed cache-busted preview, the visible error is exactly `TRY AGAIN: RECORDER`.
+
+**Source trace:** The diagnostic marker is set immediately before `new MediaRecorder(recStream)` in `beginRec(stream)`. The marker remains `RECORDER` until after that constructor returns and the recorder event handlers are assigned. Therefore the failure is occurring in this constructor-stage block, before `rec.start()`, AudioContext/analyser creation, microphone-source connection, audio routing, or the recording UI transition. The stage also covers the preceding simple assignments to `recStream` and `recChunks`, although the MediaRecorder constructor is the substantive operation in that block.
+
+**Diagnostic conclusion:** Microphone acquisition has succeeded far enough for the countdown to run and pass a stream into `beginRec`. This is not evidence of a microphone-permission failure. The current leading suspect is construction of `MediaRecorder` with the acquired stream in iOS Safari, but the exact exception and cause are not yet known.
+
+**Next diagnostic:** Surface the caught exception's `name` in the CRT bubble (and retain the full `name` and `message` in the console log), then deploy a fresh cache-busted preview. Do not guess at a MIME type or alter the recording pipeline until the exception is known. If the exception points to stream state/track validity, inspect the acquired stream's audio tracks; if it points to unsupported recorder configuration, check Safari's supported MIME types and choose a compatible format deliberately.
+
+**Status:** Failure boundary narrowed to MediaRecorder construction; root cause still unconfirmed. No production behavior change or broad refactor authorized by this diagnostic. Keep `main` and `release` untouched and the PR unmerged.
+
+
+### 19. MediaRecorder exception-name diagnostic (2026-12-21)
+
+**Change:** Extended the existing post-GO recording-start catch block to show the caught exception name in the CRT bubble, for example `TRY AGAIN: RECORDER (NotSupportedError)`. The console now records the startup stage plus the exception name and message explicitly, while retaining the original exception object. The existing partial-recorder and microphone-track cleanup remains unchanged.
+
+**Cache handling:** Updated the CRT script URL in `index.html` to `crt.js?v=recerr1` on both `cleanup/record-legacy-removal` branches (the source repository and the Pages preview repository), ensuring Safari requests this diagnostic asset under a fresh URL.
+
+**Scope:** Diagnostic-only. No MIME type, recorder configuration, microphone acquisition, audio graph, or recording behavior was changed. No changes to `main` or `release`; the cleanup PR remains unmerged.
+
+**Commits:** kids-sampler `crt.js`: `2ff7c8781d3d38558aa8aecd6a18cb4454378736`; kids-sampler `index.html`: `d4a09fde47929cf640ec814d479649bfb478b3ac`; sampler-preview `crt.js`: `d4bcf83f38626d980392a8ab6daadcfa96e56c49`; sampler-preview `index.html`: `ede9a76d2a950973f5b33c9a475b8df2ab578c81`.
+
+**Deployment:** The sampler-preview Pages build and deploy completed successfully in workflow run `50755787560` (all three jobs succeeded). The deployed preview uses the fresh script URL `crt.js?v=recerr1`. Preview URL: `https://mazew888-hub.github.io/sampler-preview/?v=recerr1`.
+
+**Next:** Ask the user to make one recording attempt and report the exact exception text. That name should determine the next investigation; do not select a MIME type or alter the recorder pipeline before that result is known.
+
+
+### 20. Compact MediaRecorder availability diagnostic (2026-12-21)
+
+**User retest:** The exception-name bubble was clipped by the fixed-width CRT speech bubble. The visible text began `TRY AGAIN: RECORDER (Refere...`, strongly suggesting a ReferenceError but not confirming the full exception name or message.
+
+**Change:** Added a safe availability check using `typeof MediaRecorder !== 'undefined'` (expressed as a boolean) to the existing catch diagnostic. The browser console now records the startup stage, exception name, exception message, MediaRecorder availability, and original exception object. The CRT bubble now displays a short, legible diagnostic: `NO RECORDER API` when the global is absent, `REF ERROR` for a ReferenceError, the exception name when short enough, or `REC ERROR` otherwise. This avoids changing the fixed bubble geometry.
+
+**Scope:** Diagnostic-only. No MIME type, recorder options, recording behavior, audio routing, or permission handling changed. Keep `main` and `release` untouched and the cleanup PR unmerged.
+
+**Cache handling:** Bumped the CRT script URL to `crt.js?v=recerr2` in both the canonical cleanup branch and the Pages preview branch so Safari requests the updated diagnostic asset.
+
+**Next:** Confirm the preview deployment, then ask for one recording attempt and the compact bubble text. Do not change recorder configuration until this distinguishes a missing API from another constructor error.
+
+
 ### 21. Restore CRT recording finalization after Record-screen removal (2026-12-21)
 
 **Root cause:** The CRT recorder assigns `rec.onstop = finishRec` in `crt.js`, but the `finishRec()` implementation had lived in the retired Record-screen section of `index.html`. Removing that screen also removed the finalizer while leaving the CRT reference intact. The callback lookup therefore throws a `ReferenceError` during recorder setup, before `rec.start()`. This matches the user's iPhone Safari result, `REF ERROR`, and the source history confirms the previous finalizer's role.
@@ -186,3 +405,8 @@ The current app uses an iframe for Beats, Drums, and Jam. The parent app hides w
 **Scope:** Targeted restoration of the existing recording-to-take pipeline. No MIME type or recorder options changed. No changes to `main` or `release`; the cleanup PR remains unmerged. Runtime recording and playback still require the user's device retest.
 
 **Next verification:** Confirm the Pages workflow succeeds, then test a fresh recording through the rainbow, Buddy creation, sing-back playback, and trim audition on iPhone Safari.
+
+## 22. Temporary CRT Buddy visibility diagnostic
+- Added a temporary, post-sing-back diagnostic only; recording, decoding, chopping, and playback behavior are unchanged.
+- If the Buddy display remains empty, the CRT bubble reports pad count / decoded-buffer count / segment-geometry count, plus hidden, arrival-ready, and rendered Buddy counts (`BUDDY P/A/G H# R# V#`). A matching structured object is also logged as `[CRT Buddy diagnostic]` for browser inspection.
+- Remove this diagnostic after the visibility failure is identified; it is not intended as a permanent player-facing feature.
