@@ -40,3 +40,10 @@ This note maps the Buddy arrival path so a maintainer can follow it without reco
 ## Current finding — 2026-12-21
 
 The user reports that Buddies now appear after a delay, but do not visibly animate into their positions. This is progress from the previously empty/hidden state, but animated arrival is still unresolved. The direct-reveal fallback is a plausible explanation, not yet a confirmed root cause. No runtime behavior was changed in the documentation/comment pass that recorded this finding.
+
+
+## Buddy image-render diagnostic — implementation update (2026-12-21)
+
+The diagnostic pass now tracks sprite lifecycle states (loaded, pending, error, or font-blocked) and snapshots each Buddy's visibility gate, arrived flag, poof state, render-list membership, sprite state, and image element status. The image element check includes completion, natural width, computed visibility/display, and layout bounds.
+
+The final on-screen diagnostic bubble now includes render-list count, actually visible image count, loaded/pending/error sprite counts, global visibility-gate state, and poof-hidden count. The console receives the per-Buddy records. This instrumentation is observational only; it does not force visibility or alter animation behavior. Preview cache key: buddycheck7.
