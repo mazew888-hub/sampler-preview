@@ -487,3 +487,8 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 **Priority:** Buddy rendering and audio/light synchronization remain core correctness. Lift masking and live geometry parity are important presentation regressions. Falling bracket fragments are logged as lower-priority polish. Pre-countdown beep requires flow-specific confirmation.
 
 **Status:** Observations logged; no runtime fixes for these five issues have been made. The Buddy render diagnostic (buddycheck7) remains the next device diagnostic after deployment is confirmed.
+
+
+## 29. buddycheck7 deployment status (2026-12-21)
+
+**Deployed:** Preview Pages workflow 50766581649 completed successfully for commit a2b5b67327fa1791e114e8f8c2d1601c0eb5a8d9. This includes the Buddy sprite lifecycle tracking, per-Buddy render snapshot, concise on-screen diagnostic, and buddycheck7 cache key. **Not yet verified:** No device diagnostic output has yet been captured to establish which render stage is failing. A later documentation-only workflow was still in progress; it does not alter the runtime diagnostic.
