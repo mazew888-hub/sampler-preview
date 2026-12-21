@@ -81,3 +81,20 @@ The initial removal went too far: the application failed to load. The subsequent
 3. What was the known-good baseline, and which smallest change would have addressed the startup flash without breaking the application?
 4. Which legacy visuals, code paths, and dependencies were genuinely unused, and which remained active?
 
+
+
+## Interview update — Question 6
+
+**Question:** Do you remember whether the earlier investigation had already identified specific legacy elements beyond the Record visuals?
+
+**Options presented:**
+- A. Yes, we had a list of specific elements.
+- B. Yes, but we were still discovering them.
+- C. No, the Record visuals were the only confirmed finding.
+- D. I don't remember; we need to recover that from the records.
+
+**User answer (verbatim):**
+
+> A
+
+**Recorded understanding:** The earlier investigation had identified specific legacy elements beyond the Record visuals. Their exact identities and the evidence behind each finding must be recovered from the distributed records before deciding what belongs in the cleanup. Do not infer or invent the list.
