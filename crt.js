@@ -998,8 +998,8 @@ async function crtSingBack(){const run=++singCancel;if(M.mode==='stopped'&&stopD
   CV.LV.style.transition='opacity .35s';CV.LV.style.opacity=0;setTimeout(()=>{clearCV('LV');CV.LV.style.transition=''},400);
   if(fresh)await new Promise(r=>setTimeout(r,520));if(run!==singCancel)return;
   bubble('LISTEN!');
-  // TEMP: prove the sing-back timer loop is still running, independently of audio scheduling.
-  setTimeout(()=>{if(run===singCancel&&M.mode==='sing'){console.info('[CRT Buddy diagnostic] sing-back watchdog fired');bubble('TICK')}},3000);
+  // TEMP: report timer, run, and mode state even if sing-back was cancelled or changed mode.
+  setTimeout(()=>{const active=run===singCancel,mode=M.mode,recording=!!rec;const d={timer:'fired',run,active,mode,recording,pads:S.pads.length,arrived:arrived?arrived.slice():null};console.info('[CRT Buddy diagnostic] watchdog',d);bubble('D'+(active?'=':'!')+mode.toUpperCase().slice(0,3)+(recording?'R':''))},3000);
   const atT=(t,fn)=>setTimeout(()=>{if(run===singCancel&&!rec)fn()},Math.max(0,(t-a.currentTime)*1000));
   let T=a.currentTime+.45;
   /* 17 Dec (#38, voice): the BUDDY is the star and he is the backup singer. Per sound: a bracket bloops on around it, that bloops the
