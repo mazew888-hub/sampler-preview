@@ -408,5 +408,5 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 
 ## 22. Temporary CRT Buddy visibility diagnostic
 - Added a temporary, post-sing-back diagnostic only; recording, decoding, chopping, and playback behavior are unchanged.
-- If the Buddy display remains empty, the CRT bubble reports pad count / decoded-buffer count / segment-geometry count, plus hidden, arrival-ready, and rendered Buddy counts (`BUDDY P/A/G H# R# V#`). A matching structured object is also logged as `[CRT Buddy diagnostic]` for browser inspection.
+- If the Buddy display remains empty, the CRT bubble reports a compact pad / decoded-buffer / geometry count plus hidden and rendered Buddy counts (`B#/#/# H# V#`); the structured console object also captures arrival readiness. A matching structured object is also logged as `[CRT Buddy diagnostic]` for browser inspection.
 - Remove this diagnostic after the visibility failure is identified; it is not intended as a permanent player-facing feature.
