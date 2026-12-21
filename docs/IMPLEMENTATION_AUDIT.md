@@ -410,3 +410,11 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 - Added a temporary, post-sing-back diagnostic only; recording, decoding, chopping, and playback behavior are unchanged.
 - If the Buddy display remains empty, the CRT bubble reports a compact pad / decoded-buffer / geometry count plus hidden and rendered Buddy counts (`B#/#/# H# V#`); the structured console object also captures arrival readiness. A matching structured object is also logged as `[CRT Buddy diagnostic]` for browser inspection.
 - Remove this diagnostic after the visibility failure is identified; it is not intended as a permanent player-facing feature.
+
+## 23. Unconditional CRT sing-back watchdog state diagnostic (2026-12-21)
+- The earlier `TICK` watchdog only displayed when the sing-back run was still current and `M.mode === 'sing'`; if either condition failed, it produced no visible result and concealed the state transition being investigated.
+- Replaced that conditional with an unconditional three-second report. It records whether the timer fired, the run token, whether that run is still active, the current mode, recorder state, pad count, and the current arrival flags. The bubble reports a compact state code: `D=...` when the run remains active or `D!...` when it has been cancelled, followed by the current mode and an `R` suffix if recording is active.
+- Diagnostic-only. No recording, audio, Buddy visibility, timing, or state-transition behavior is intentionally changed. The diagnostic bubble may temporarily replace the existing `LISTEN!` message.
+- Cache-busted the CRT script URL to `crt.js?v=buddycheck4` in both cleanup branches.
+- **Deployment status:** Source and preview commits were created; the latest preview Pages deployment has not yet been confirmed. Do not ask the user to retest until the Pages deployment for the new preview commit completes successfully.
+- Keep `main` and `release` untouched; keep the cleanup PR draft and unmerged.
