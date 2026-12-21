@@ -110,8 +110,48 @@ If no code was changed, say so. Do not manufacture a commit or claim a test, dep
 
 ## 9. Standard user prompt
 
-The user can resume work with:
+The user can resume work with the following prompt:
 
-> Continue Echo Pop using `docs/PROJECT_WORKFLOW.md`. Read the workflow, `docs/IMPLEMENTATION_AUDIT.md`, and `docs/DECISION_LOG.md` in full in both repositories on the active working branch before doing anything else. Follow the required session opening and do not make changes until the current state, constraints, and next step are established.
+> **Resume Echo Pop using `docs/PROJECT_WORKFLOW.md`. In both repositories, on the active working branch, read `docs/PROJECT_WORKFLOW.md`, `docs/IMPLEMENTATION_AUDIT.md`, and `docs/DECISION_LOG.md` completely before doing anything else. Then read the latest “Current Session Handoff” at the end of `docs/IMPLEMENTATION_AUDIT.md`. Reconstruct the original objective, known-good baseline, first relevant change, current progress, confirmed decisions, unresolved evidence, and next planned action. Do not start from the latest symptom. Separate regressions caused by our changes from the original problem; do not turn those regressions into new objectives or add compensating patches by default. Establish the root objective and a short forward plan before implementation. Update the audit’s Current Session Handoff as work progresses and before ending the session. Keep both repositories synchronized; do not touch `main` or `release` or deploy/merge without explicit authorization.**
 
-This prompt is a convenient trigger, not a substitute for the procedure. The assistant is responsible for following it on every Echo Pop turn where repository work or project decisions are involved. The user should not have to paste the instruction repeatedly within the same active session. If continuity is uncertain, re-read the records rather than rely on assumed memory.
+This prompt is a trigger, not a substitute for the procedure. The assistant is responsible for following it on every Echo Pop turn involving project work or decisions. The user should not have to repeat it within an active session. If continuity is uncertain, reread the records rather than relying on memory.
+
+
+## 10. Root objective, regression firewall, and persistent progress
+
+The project must move toward the **original intended outcome**, not drift toward whichever regression was most recently observed.
+
+### Establish the root objective
+
+Before implementation, identify and record:
+- The user's original problem/request in plain language, preserving their wording where possible.
+- The intended outcome and observable success criteria.
+- The last known-good baseline and the first relevant change after it.
+- Which later symptoms existed before that change and which were introduced by it.
+- The smallest change that could solve the original problem without bundling unrelated cleanup.
+
+If the records contain more than one plausible “initial issue” (for example, a product-level gap and a separate technical regression), keep them as separate workstreams and ask one focused question only if the intended priority cannot be established from the record. Do not silently choose one.
+
+### Regression firewall
+
+Every new symptom must be classified as one of:
+1. **Original problem** — the issue the work was initiated to solve.
+2. **Pre-existing issue** — present at the known-good baseline or independently established before our change.
+3. **Change-induced regression** — introduced by a specific commit or implementation decision.
+4. **Unconfirmed** — chronology or causation is not established.
+
+A change-induced regression is not automatically the next task. Stop and assess whether to revert the initiating change, contain the regression, or defer it. Fix it only when it blocks the original objective, creates unacceptable risk, or the user explicitly reprioritizes it. Do not keep layering patches onto a change whose assumptions or scope may be wrong. Preserve the original goal while being willing to discard the implementation.
+
+### Persistent progress record
+
+Maintain a clearly titled **Current Session Handoff** section at the end of `docs/IMPLEMENTATION_AUDIT.md`. This is the live progress checkpoint, not a competing summary document. Update it after every material milestone and before ending a substantial session. It must state:
+- Original objective and measurable success criteria.
+- Known-good baseline and first relevant divergence/change.
+- Current workstream and its priority.
+- What has been completed, with repository, branch, commit, and file references.
+- What is established, explicitly separated into user-observed facts, source-discovered facts, confirmed decisions, hypotheses, and unknowns.
+- Regressions caused by our changes, their initiating commits, and whether they are being reverted, contained, deferred, or investigated.
+- What has been tested, deployed, and device-verified — and what has not.
+- The next single concrete action, plus what must not be repeated or changed.
+
+Keep the handoff concise enough to resume from, but specific enough that the user does not have to reconstruct progress. Update both repositories for shared work. Do not change the decision log unless a product/scope decision is confirmed or corrected.
