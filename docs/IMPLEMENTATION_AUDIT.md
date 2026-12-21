@@ -745,3 +745,49 @@ Build a source-backed ownership/lifecycle inventory for every persistent loop an
 ## Session discipline
 
 At every material milestone, update this handoff in both repositories. Keep the original objective at the top of the active plan. Do not switch objectives because a new symptom is easier to inspect. Do not claim progress until a cleanup is implemented and its success criteria are verified. No runtime changes, deployment, merge, or protected-branch changes are authorized by this handoff.
+
+
+## 2026-12-21 — Recurring-work ownership inventory and startup-visibility boundary
+
+**Repositories/branches:** `mazew888-hub/kids-sampler` and `mazew888-hub/sampler-preview`, both on `cleanup/record-legacy-removal`. Branch heads verified against the previously recorded documentation commits: kids-sampler `037eacc093a41e590e7a693754b010d226fcef22`; sampler-preview `57d4009c556bf626ef0633c0c00fd37287af81a2`. Each branch compares identical to its recorded head. The required canonical documents have matching blob IDs across both repositories. Relevant runtime files are byte-identical across repositories: `index.html` blob `6ae8e3f23190607e7f1b77c3e058fd320d16b40f`, `crt.js` blob `139dfec685da4429bb9236fec8ba1698b85fe0b0`, and `boot.js` blob `378c101e52c31f04e3ac88f3cc268c8d752f9bc1`.
+
+### Comparison with the pre-removal checkpoint
+
+Compared current source with `c3ba76201c0802f1e575c9880c78abacb37f0f7e`.
+
+- The `html.tv #fit { visibility:hidden }` rule and the comment describing old screens drawing beneath the TV and showing through at startup already existed at that checkpoint (baseline `index.html` line 16). The issue therefore predates the first visual Record-screen removal `ca5f783ca10551712315141306f34e295a2021bc`; that removal cannot be assumed to be its cause.
+- The persistent application loops `vloop`, `kalLoop`, `ringLoop`, `fxLoop`, `eqLoop`, `paintLoop`, and `djLoop` also existed at the checkpoint. They are not newly introduced by the Record-screen removal.
+- The current `booting` class and its 20-second fallback are present in current `index.html` but absent from the checkpoint. They add a second temporary visibility gate; they do not explain the older baseline issue by themselves.
+- This comparison does not yet identify the first change that caused the visual bleed or establish a device-verified known-good baseline.
+
+### Loop and timer ownership inventory
+
+| Process | Owner / purpose | Start and stop conditions | Activity while CRT is visible | Classification |
+|---|---|---|---|---|
+| `EPREC` recorder RAF (`index.html` 1–33) | Startup hitch/audio/performance capture; `crt.js` hitch-log `send()` consumes `EPREC.text()` (around line 705). | Starts at page load; records for 180 seconds, then pauses; can restart when the hitch meter requests it. | Samples analyser data and records audio/performance events during its capture window. | **Preserve.** It has a live diagnostic consumer; it is not unused, even though it is instrumentation rather than a player-facing feature. |
+| `vloop` (`index.html` 689–693) | Shared audio-clock visual-event queue; executes callbacks queued by `atSound()`. | Starts at page load and currently reschedules forever; no stop condition. | Checks the queue every frame, including when empty. | **Shared infrastructure; do not remove.** Demand-driven scheduling may be possible, but all queue producers and callback timing must be traced first. |
+| `kalLoop` (`index.html` 1069) | Drums kaleidoscope frame update. | Starts at page load; currently reschedules forever. | Only creates/updates the kaleidoscope when `cur === 'drums'`; otherwise it still schedules a frame. | **Mode-specific safe-gating candidate.** Preserve the Drums feature; establish a reliable resume path through mode changes before changing the loop. |
+| `ringLoop` (`index.html` 1175–1176) | Updates the Play control's progress-ring SVG from transport time. | Starts at page load; currently reschedules forever. | Looks up and updates the old app's Play-ring element even while the Record CRT is the active visible experience. | **Mode/visibility-gating candidate.** The control remains legitimate in modes that use it; pause only when its owning UI is inactive and resume on entry. |
+| `fxLoop` (`index.html` 1297–1333) | Piano visual effects, rising bars/bubbles and Fluid simulation. | Starts on piano note interaction; exits when the current mode has no FX host. | Already stops itself outside its owning mode. | **Existing lifecycle gate; preserve.** |
+| `eqLoop` (`index.html` 1427–1430) | Beats/Tunes/Drums audio-reactive display. | Starts at page load; currently reschedules forever. | Calls drawing code only for Beats, Tunes, or Drums; otherwise it still schedules a frame. | **Mode-specific safe-gating candidate.** Preserve the visualizers and establish a resume path before changing it. |
+| `paintLoop` (`index.html` 1546–1547) | Paint-mode playhead and canvas redraw. | Starts at page load; currently reschedules forever. | Does useful work only in Paint; otherwise it still schedules a frame. | **Mode-specific safe-gating candidate.** Preserve Paint functionality; establish a resume path before changing it. |
+| `djLoop` (`index.html` 1591–1600) | DJ vinyl motion and deck playback-rate control. | Starts at page load; currently reschedules forever. | In DJ it updates vinyl/deck rate; outside DJ it actively resets an existing deck's rate to zero. | **Preserve for now.** The non-DJ branch has a live transport-safety responsibility; do not gate until deck teardown and mode-exit behavior are fully traced. |
+| CRT `frame` / `loop()` (`crt.js` 710–733, 835) | Visible Record CRT animation, acting, effects, and composition. | Scheduled on demand; frame exits without rescheduling when the CRT root has class `hide`. | Runs while the Record CRT is visible; stops when hidden. | **Correct existing lifecycle gate; preserve.** |
+| CRT visibility sync poll (`crt.js` 1171–1188) | Reconciles CRT root visibility and `html.tv` with `cur === 'record'`. | Starts during CRT initialization; polls every 250 ms indefinitely. | Cheap state comparison while CRT is visible. | **Uncertain/redundant candidate, not yet removable.** `show()` is also wrapped to call `sync()`, but all direct mode/state transitions must be checked before replacing the poll. |
+| CRT face warm-up (`crt.js`, recursive timeout near end of file) | Pre-bakes a limited set of face sprites to avoid first-use stalls. | Starts after a delay; stops when its queue is empty; repeats every 1.5 seconds while work remains. | Runs only when CRT is visible, in rest mode, after an idle period, and outside boot/guide/edit/effect activity. | **Preserve.** Explicitly gated and has a rendering-performance purpose. |
+| CRT Library sprite warm-up (`crt-lib.js` 220) | Prepares Library panel/list sprites so the first Library opening is responsive. | Polls every 1.5 seconds; only works while Library is shut, CRT is visible, and CRT mode is rest. | Performs limited preloading while the Library panel is closed. | **Preserve pending evidence.** This is hidden preparation for a real CRT feature, not an unused old screen. |
+| Boot animation RAF (`boot.js` 222–288) | Visible power-on / PRESS START sequence and transition into CRT. | Starts after DOM readiness unless `?noboot`; continues while the start screen is waiting or the animation is playing; stops after `off()` sets `ended` and removes the boot elements. | Intentionally owns the visible startup screen; not an underlying mode loop. | **Preserve.** It is the startup experience, not obsolete background activity. |
+
+Other recurring intervals in `index.html` are tied to live operations: sound-effect sustain loops, microphone analysis, held Drum rolls, audio-engine health/output/clock monitoring, debug-only Sound Doctor sampling, video recording countdown, transport scheduling, and DJ effect ramps. They have identifiable owners and event-specific lifecycles; none is approved for removal by this inventory. One-shot timeouts are not classified as persistent loops. The same ownership rule applies: inspect the matching stop/cleanup path before changing any of them.
+
+### Findings and next action
+
+1. The current hidden mode loops are not genuinely unused features. Several do no mode-specific work while Record CRT is active but continue requesting animation frames. They are the strongest **safe-gating candidates**, not deletion candidates. No gating change is approved yet.
+2. The global hitch recorder is consumed by the CRT hitch-log feature. Do not remove it as dead code.
+3. The CRT and Library pre-warm tasks are explicitly gated to active/idle CRT states. Preserve them.
+4. The baseline already contained the TV hide rule and the major mode loops. The visual bleed is therefore not explained by the later Record-screen removal or by those loops simply being newly added.
+5. No runtime code was changed, deployed, merged, or device-tested during this investigation.
+
+**Next single action:** trace the startup visibility/stacking sequence frame by frame in source and history: initial `html.tv` / `booting` classes, when `#crt` is created and shown, the `sync()` transitions, the stacking contexts and any descendants of `#fit` that can override inherited visibility, and any other top-level layers that can appear above the CRT. Identify the first point at which an old screen can actually paint. Do not make runtime changes until this explains the reported bleed and identifies the smallest fix.
+
+**Scope lock remains unchanged:** no work on Buddy presentation, save/Continue/Gallery, audio polish, unrelated mode defects, or broad refactoring. No cleanup candidate is to be changed merely because it is hidden or continuously scheduled.
