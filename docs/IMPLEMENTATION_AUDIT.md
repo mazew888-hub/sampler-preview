@@ -472,3 +472,18 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 **Scope:** Diagnostic-only. No Buddy visibility, sprite-generation, click, audio, or animation behavior was intentionally changed. This instrumentation is intended to identify which stage is failing before any runtime fix is attempted.
 
 **Verification status:** Commits were made to both cleanup/record-legacy-removal branches. Preview deployment and device behavior are not yet verified. Do not ask for a device retest until the Pages workflow succeeds.
+
+
+## 28. Additional rainbow, lift, audio-sync, and countdown observations (2026-12-21)
+
+**Observed (user/device):** The user reports lifted audio segments leave the original waveform, brackets, and rainbow visible underneath; rainbow formation audio appears ahead of the light; isolated bracket/wave shapes appear to drift downward while the mic wiggles; preview rainbow/VFX/heart geometry is narrower and more inward than live on iPhone; and a beep occurs after mic landing but before countdown.
+
+**Source findings (not yet causal proof):**
+- renderBulge() composes the lifted-row presentation from CV.BASE, optional CV.LV, cut-out row strips, and a separate lifted-row canvas. composeBase() draws the rainbow and the full parts image to the base canvas. The report that the original rainbow/waveform/brackets remain beneath the lifted strip is consistent with a missing/incorrect cutout or layer composition, but the exact cause needs visual comparison and inspection of BASE.ptClip / BUL.noRB and live-layer state.
+- Sing-back scheduling places the Buddy bracket/tone at t0, ride at t0+.08, and Buddy sound/visible singing at t0+LEAD (LEAD=.3). This is a separate sequence from initial rainbow formation; inspect initial reveal/audio head timing separately.
+- Layout construction derives the screen-space path and slots from D.phone plus the responsive transforms (wideLayout() / tallPhone()). The base rainbow path has edge-bleed handling in rbBox(), but VFX/heart/slots use transformed layout coordinates. The live-vs-preview mismatch needs an exact same-device comparison before adjusting geometry.
+- The landed old-take poof path emits a short tone for each poof item using tone(520-i*18,180,.22,.045,'sine') before the countdown schedule. This is a plausible source of the pre-countdown beep if the observed test took that path. Sing-back separately emits tone(660,990,.09,.05,'sine') at each Buddy turn. Confirm the exact flow before changing either cue.
+
+**Priority:** Buddy rendering and audio/light synchronization remain core correctness. Lift masking and live geometry parity are important presentation regressions. Falling bracket fragments are logged as lower-priority polish. Pre-countdown beep requires flow-specific confirmation.
+
+**Status:** Observations logged; no runtime fixes for these five issues have been made. The Buddy render diagnostic (buddycheck7) remains the next device diagnostic after deployment is confirmed.
