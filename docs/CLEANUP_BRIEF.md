@@ -44,6 +44,16 @@ The initial removal went too far: the application failed to load. The subsequent
 
 **Interpretation:** The intended work included investigation of why unused visuals were still being rendered and whether other obsolete elements or systems were also being rendered or executed. The branch name reflected that broader cleanup investigation. The user has not yet selected a precise scope or removal strategy.
 
+### Question 4 — Had investigation already begun before the first removal?
+
+**Option offered:** A. Investigation and findings already existed. B. The branch was intended to conduct the investigation. C. Some findings existed, but broader investigation remained. D. Something else.
+
+**User answer (verbatim):**
+
+> A
+
+**Confirmed detail:** Investigation had already begun and findings existed before the first removal. Those prior findings must be recovered and reviewed before deciding what the first edit should have been. We must not treat the implementation commit as the starting point of the project history.
+
 ## Guardrails while reconstructing intent
 
 - Do not assume the objective was merely to hide the old Record screen.
