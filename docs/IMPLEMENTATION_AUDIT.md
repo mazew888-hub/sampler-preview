@@ -418,3 +418,12 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 - Cache-busted the CRT script URL to `crt.js?v=buddycheck4` in both cleanup branches.
 - **Deployment status:** Source and preview commits were created; the latest preview Pages deployment has not yet been confirmed. Do not ask the user to retest until the Pages deployment for the new preview commit completes successfully.
 - Keep `main` and `release` untouched; keep the cleanup PR draft and unmerged.
+
+
+## 24. CRT Buddy sing-back landing visibility fix (2026-12-21)
+- The `D=SIN` watchdog result confirmed the sing-back timer fired while its original run remained active in `sing` mode; the recorder was no longer active. This ruled out a cancelled run or a stuck recording state as the immediate explanation.
+- Code inspection found that `drawBuddies()` intentionally hides every Buddy whose `arrived[i]` flag is false. The sing-back `ride()` landing callback animated the Buddy back to its slot but never changed that flag to true. As a result, the stationary Buddy could remain hidden after the ride animation.
+- The landing callback now marks that Buddy as arrived and redraws the Buddy layer after its landing animation completes. This is limited to the sing-back arrival handoff; recording, decoding, chopping, and audio scheduling are unchanged.
+- Bumped the CRT script cache key to `buddycheck5` in both cleanup branches.
+- **Deployment status:** Source and preview changes are committed; the new preview deployment must complete successfully before another device test. The previous `D=SIN` result applies to the prior deployed diagnostic build, not this fix.
+- Keep `main` and `release` untouched; keep the cleanup PR draft and unmerged.
