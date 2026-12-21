@@ -1039,7 +1039,7 @@ function ride(i,run,hang=0){const g=segsOf(i)[0];if(!g||run!==singCancel){if(arr
   const base=at(Lb);   // then it pops out of the rainbow onto its spot: stretched launch, squash landing with sparks, settle
   setTimeout(()=>{if(run!==singCancel)return;SFX.hop();burst(base[0],base[1],10,44,8,.35);addFx(.3,q=>ring(base[0],base[1],8+40*eout(q),col,4*(1-q)+.6,1-q));
     addFx(.38,q=>{const k=q12(q*.38)/.38,x=base[0]+(sx-base[0])*k,y=base[1]+(sy-base[1])*k-60*Math.sin(Math.PI*k),z=.45+.55*eout(Math.min(1,k*2.2));return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(.85*z).toFixed(3)} ${(1.2*z).toFixed(3)})">${budOf(i,L.bud,'big','laugh')}</g>`});
-    setTimeout(()=>{if(run!==singCancel)return;SFX.land();sparks(sx,sy+22,col);landSquash(i);shock(sx,sy,.35,1400,i)},380)},dd*1000)}
+    setTimeout(()=>{if(run!==singCancel)return;SFX.land();sparks(sx,sy+22,col);landSquash(i);shock(sx,sy,.35,1400,i);if(arrived){arrived[i]=true;budsBuilt='';drawBuddies()}},380)},dd*1000)}
 // buddies sliding along the rainbow to new slots (after a sound is added or removed): moves=[[newIndex,oldIndex],...]
 function slide(moves,after){if(!moves.length){after&&after();return}const run=++slideRun;
   arrived=S.pads.map((_,j)=>(!arrived||arrived[j]!==false)&&!moves.some(m=>m[0]===j));budsBuilt='';drawBuddies();
