@@ -583,3 +583,16 @@ The compare from `4ca8e26` to `e391148` spans **32 commits**. The intervening hi
 **Separate Buddy issue:** The Buddy arrival change (`286633a`) and subsequent `buddycheck7` diagnostics concern the seated Buddy visibility lifecycle. They are not the same defect as the missing recording finalizer. Continue to use the deployed per-Buddy diagnostic to identify the actual visibility failure; do not conflate the two.
 
 **Status:** Source history and the current recorder ownership are now established. No runtime code or branch pointer was changed during this investigation; only the audit/decision documentation is being updated. The exact device state at the immediate pre-cleanup v60 checkpoint has not been independently verified.
+
+
+## 2026-12-21 — Buddy visibility: reassessing the earliest state gates
+
+The current Buddy symptom is: seated Buddy images are absent, while tapping the corresponding sound/slot still plays audio and produces local VFX. The source shows that playback and VFX are independent of the seated Buddy image layer, so this symptom does not by itself indicate a sprite-load failure.
+
+**A concrete global-gate candidate is now identified.** In the earlier `61fc549` checkpoint, `FRESHOPEN` was initialized to `false`. In the current cleanup branch it is initialized to `true` (19 Dec change). `budsHidden()` returns true whenever `FRESHOPEN` is true, and `drawBuddies()` then hides every seated Buddy image before sprite placement. The flag is cleared only by `stopRec()` / `finishRec()` after a new recording. Meanwhile `poke()` calls `hit()` and emits its local reaction/VFX without checking `FRESHOPEN`. Therefore, a session with an existing take but no new recording since page load can produce exactly the reported pattern: audio and VFX work while every Buddy image remains hidden.
+
+This is a **source-proven mechanism and strong hypothesis**, not yet a confirmed explanation of the user's exact device state. The next assessment should establish the intended startup contract: whether existing saved audio should remain playable while its Buddies are hidden, and when the fresh-open gate should end. Do not add another diagnostic, force Buddy visibility, or patch individual rendering stages before resolving that product/state decision.
+
+The earlier `POOF.buds` change (`1da5483`) is a separate temporary old-take-clearing mechanism. Its reset is scheduled when the clearing sequence transitions to countdown; it is not currently the strongest explanation for persistent invisibility. The later arrival gate (`arrived[i]`) is also separate and should not be treated as the initiating change without evidence.
+
+**Status:** source-discovered; strong hypothesis; not device-verified. No runtime code changed.
