@@ -134,3 +134,8 @@ The user reported five further observations from the current preview test:
 **Priority framing:** Core correctness: missing Buddy rendering and audio/light sync. Presentation fidelity: lifted-row masking and matching live rainbow/VFX/heart geometry. Later polish: falling bracket fragments. Audio cue: investigate the unexpected pre-countdown beep; likely source is identifiable but not confirmed against the exact observed flow.
 
 These are user-observed reports, not confirmed code causes. Preserve the distinction in subsequent audit entries. Continue to keep source and preview synchronized on cleanup/record-legacy-removal; no changes to main or release.
+
+
+## 2026-12-21 — Buddy render diagnostic deployed
+
+GitHub Pages workflow run 50766581649 completed successfully for preview commit a2b5b67327fa1791e114e8f8c2d1601c0eb5a8d9, which contains the buddycheck7 sprite/render instrumentation and matching cache-busted index.html. The diagnostic is deployed; device verification of its output is still pending. A later documentation-only Pages run 50766788083 was in progress at the time of this entry and does not change the diagnostic runtime.
