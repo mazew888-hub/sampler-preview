@@ -526,3 +526,29 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 **Next source trace:** Follow the title-screen exit, Buddy launch/landing callback, post-landing pause, beep/tone invocation, and countdown timer in execution order. Determine whether the tone is part of the startup sequence, a leftover poof/confirmation cue, or a separate scheduled sound. Record the call site and timing before making a targeted change.
 
 **Status:** User observation clarified; no runtime change made. Do not remove the tone based on the earlier hypothesis alone. Keep source and preview synchronized on `cleanup/record-legacy-removal`; do not touch `main` or `release`.
+
+
+### 31. Record screen removal — baseline and ownership boundary reconstructed (2026-12-21)
+
+**History discovered (source repository):**
+
+- `c3ba76201c0802f1e575c9880c78abacb37f0f7e` (17 Dec, 04:20 local) is the last commit immediately before the removal chain. Its `index.html` still contains the complete standalone Record screen: the illustrated mic, recording controls, waveform, Buddy pads, and editing/bin controls. Treat it as the **pre-removal checkpoint candidate**, not yet as a device-verified known-good release.
+- `ca5f783ca10551712315141306f34e295a2021bc` (17 Dec, 07:57 local) is the removal change. The comparison from `c3ba762` to `ca5f783` spans two commits; the runtime removal itself changes `index.html`, with a small prebuild-check adjustment and removal of reference images. A second commit, `d26d8e96643ee2967016bd3ace71a25c879a68b4`, carries the same removal patch in the later history that leads to v48.
+- **`crt.js` is unchanged across the actual `c3ba762` → `ca5f783` removal boundary.** In particular, the Buddy drawing/animation functions and CRT recording-start sequence were already present before the old screen was removed.
+
+**What the removal actually did:**
+
+1. Deleted the visible standalone Record screen markup.
+2. Replaced the removed DOM with hidden stand-ins for legacy IDs (`recbtn`, `recring`, `recico`, `recsay`, `mysounds`, `wave`, `undo`, `autochop`, `recpads`, and `bin`).
+3. Added an early return in `renderRecord()` when `window.CRT` exists, preventing the legacy screen from rebuilding its Buddy pads.
+
+It did **not** remove the legacy `finishRec()` in `index.html`, nor the old event wiring attached to the now-hidden Record controls. The CRT's `beginRec()` still assigns the shared `finishRec` callback, while CRT already replaces the legacy `singBack()` with `crtSingBack()`. The resulting design is a **visual replacement with a compatibility bridge**, not a complete migration of recording ownership: CRT starts/stops capture and owns the visible sequence, while the legacy app finalizer still decodes and normalizes audio, updates `S.take`, applies chopping, and refreshes playback. Hidden DOM stand-ins keep old references from failing.
+
+**Causal assessment:**
+
+- The removal commit itself does not change `crt.js` or the Buddy renderer. Therefore it is **not direct source evidence** for the later missing-Buddy rendering regression.
+- It does leave a fragile ownership seam: CRT capture depends on legacy finalization and hidden DOM compatibility. This remains worth redesigning, but it must not be treated as the cause of every later symptom without evidence.
+- Later, separate changes introduced additional Buddy visibility state: `1da5483` added the per-Buddy `POOF.buds` hide gate for the old-take clearing sequence; `61fc549` added the `FRESHOPEN` gate to keep previous-session Buddies hidden until a new recording. The current source has both gates and the arrival/sprite/image diagnostics. These are investigation leads, not confirmed causes. Current code resets `POOF.buds` at the end of the old-take clearing sequence and clears `FRESHOPEN` as recording starts/finalizes.
+- The `buddycheck7` device diagnostic records global visibility state, per-Buddy arrival/poof state, render-list membership, sprite status, and actual image-element visibility. Its output is still needed to identify which stage fails on the device.
+
+**Status:** History and the removal's actual scope are reconstructed. No runtime code, branch pointer, or deployment was changed. Do not roll back to `c3ba762` yet: first establish whether the retained compatibility bridge is implicated, and distinguish that from later Buddy visibility/rendering changes. The pre-removal checkpoint remains a candidate pending confirmation of its device state.
