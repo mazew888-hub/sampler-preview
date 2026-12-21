@@ -92,3 +92,14 @@ The first reconstruction also left the nine-destination set unresolved and treat
 | D-038 | Mode identity / roster | Tunes and Piano are very different experiences and remain separate modes. | Confirmed | The earlier reconstruction that grouped them as “Tunes / Piano” was incorrect. Keep separate responsibilities, state, and navigation identities. Continue reconciling the separate Library utility against the mode roster without reopening this decision. |
 
 This correction supersedes the earlier grouped roster language in the reconstruction. Tunes is melodic pattern-building from Buddy sounds; Piano is direct instrument/keyboard play and includes the discussed singing/pitch-practice experience. Their exact cross-mode connections can be defined later without merging their identities.
+
+
+## 2026-12-21 — CRT Buddy visibility restored; sing-back travel animation still unresolved
+
+The user retested the deployed `buddycheck6` preview and reports that Buddies now appear after a delay, but do not visibly animate into their positions. This is a real improvement over the prior empty/hidden state: Buddy rendering eventually occurs. It does **not** yet prove that the intended travel animation is running.
+
+Code inspection identified a direct-reveal fallback in `ride(i, run)`: when the first sound segment is missing, or when the sing-back run token is no longer current, the function marks the Buddy as arrived and redraws it immediately instead of creating the pop-up / rainbow-travel / landing effects. These two causes currently share one condition and are not yet distinguished by the visible diagnostic. This is a leading investigation path, not a confirmed root cause.
+
+Next investigation: record the fallback reason per Buddy and trace the scheduled `ride()` call, its source segment geometry, and the animation effect lifecycle. Do not change the intended motion or simply force an animation until the cause is established. The next device test should follow a meaningful code/diagnostic change and report the full diagnostic result.
+
+Maintain a chronological progress record for every material user-observed improvement, code finding, diagnostic change, deployment, and regression. Keep `kids-sampler` and `sampler-preview` synchronized on `cleanup/record-legacy-removal`; keep `main` and `release` untouched.
