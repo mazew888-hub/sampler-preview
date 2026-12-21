@@ -461,3 +461,14 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 **Next diagnostic:** For each Buddy, record: `budsHidden()` result and reason; `arrived[i]`; `POOF.buds[i]`; render-list membership; sprite key and whether it is cached, pending, loaded, or errored; and the corresponding image element's `display`, `src`, and geometry/transform state. Keep the existing audio/VFX evidence separate. Update the technical flow note and decision log when the cause is established. No device retest until a diagnostic change is committed to both branches and preview deployment succeeds.
 
 **Status:** Regression observed; audio and click VFX still work; Buddy image rendering unresolved. No runtime fix has been made for this new observation.
+
+
+## 27. Buddy image-render instrumentation implemented (2026-12-21)
+
+**Implemented:** Added sprite lifecycle tracking (loaded, pending, error, font-blocked) and a per-Buddy render snapshot. It records the global visibility gate, mode, FRESHOPEN, arrival and poof flags, render-list membership, sprite state, and the corresponding image element's completion, natural width, computed visibility/display, and layout bounds.
+
+**Diagnostic output:** The end-of-sing-back bubble now reports render-list count, visible image count, loaded/pending/error sprite counts, global gate state, and poof-hidden count. The console diagnostic includes per-Buddy detail. The cache key was bumped to buddycheck7.
+
+**Scope:** Diagnostic-only. No Buddy visibility, sprite-generation, click, audio, or animation behavior was intentionally changed. This instrumentation is intended to identify which stage is failing before any runtime fix is attempted.
+
+**Verification status:** Commits were made to both cleanup/record-legacy-removal branches. Preview deployment and device behavior are not yet verified. Do not ask for a device retest until the Pages workflow succeeds.
