@@ -167,8 +167,6 @@ try{if(/[?&]perf\b/.test(location.search)){const d=document.createElement('div')
 .L-phonep .shelf{max-width:580px}.L-phonep .fxrow{flex-wrap:wrap;justify-content:center}.L-phonep .fxecho input{width:150px}
 .L-padp .shelf{max-width:790px}
 /* sideways phone: shorter stage, so things get flatter */
-.L-phonel .recbtn{width:96px;height:96px}.L-phonel .rec-top{gap:16px}.L-phonel .well.wave{flex:1;min-height:0}.L-phonel #wave{height:100%}.L-phonel .tools .hint{display:none}
-.L-phonel #s-record .pad{width:70px;height:70px}
 .L-phonel #copyboard{grid-template-columns:260px 1fr;padding:12px}.L-phonel .cp{width:min(100%,150px)}
 .L-phonel #djboard{grid-template-columns:300px 1fr;padding:14px;gap:18px}.L-phonel .deck{width:270px;height:270px}
 .L-phonel .djfx{grid-template-columns:repeat(8,1fr);gap:8px}.L-phonel .djt{height:68px;font-size:12px}.L-phonel .djt svg{width:26px;height:26px}.L-phonel .djc{gap:10px}.L-phonel .djc .padrow .pad{width:58px;height:58px}
@@ -176,17 +174,6 @@ try{if(/[?&]perf\b/.test(location.search)){const d=document.createElement('div')
 /* upright phone */
 .L-phonep .deck{width:400px;height:400px}.L-phonep #djboard{padding:16px;gap:16px}
 .L-phonep #copyboard{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-.L-phonep #s-record .pad{width:92px;height:92px}
-/* iPhone upright Record: the sound fills the spare height, pads sit in a 4-across grid beside the bin, long hint hidden (the mic already explains) */
-.L-phonep #s-record{gap:24px}.L-phonep #s-record .wave{flex:1;min-height:320px;max-height:640px;height:auto}
-.L-phonep #s-record .tools .hint,.L-phonep #s-record .tools .sp{display:none}.L-phonep #s-record .tools{justify-content:center}
-.L-phonep #recpads{display:grid;grid-template-columns:repeat(4,92px);gap:20px 16px}.L-phonep .recbottom{padding-bottom:8px}
-/* Record with 8 pads: never squash the bin; iPad sizes pads to fit; iPad upright uses a 4-across grid; iPhone sideways gives the sound strip real height */
-#s-record .bin{flex-shrink:0}.L-pad #s-record .pad{width:104px;height:104px}
-.L-padp #recpads{display:grid;grid-template-columns:repeat(4,auto);gap:22px 18px}.L-padp #s-record .wave{flex:1;min-height:260px;max-height:520px;height:auto}
-.L-phonel #s-record{gap:10px}.L-phonel #s-record .rec-say small,.L-phonel #s-record .tools .sp{display:none}.L-phonel .recbtn{width:78px;height:78px}.L-phonel #s-record .rec-top{min-height:90px;align-items:center}.L-phonel #s-record .rec-say{font-size:24px}
-.L-phonel #s-record .well.wave{min-height:150px;padding:10px}.L-phonel #s-record .bin{width:84px;height:84px;font-size:40px}
-.L-phonel #s-record .tools{position:absolute;right:0;top:2px}.L-phonel #s-record{position:relative}.L-phonep .rec-say{font-size:20px}.L-phonep .recbtn{width:110px;height:110px}
 </style>
 <div class="dock" id="dock">
   <button class="dk" id="dkMode" aria-label="Modes"></button>
@@ -211,40 +198,12 @@ try{if(/[?&]perf\b/.test(location.search)){const d=document.createElement('div')
 <div class="shelf" id="shSpeed"><div class="fxrow" id="speedRow"></div></div>
 
 
-<!-- RECORD -->
 <style>
-.rec-top{display:flex;gap:26px;align-items:center}
-.recbtn{width:150px;height:150px;border-radius:50%;border:none;background:#FF968C;box-shadow:0 7px 0 #E0655C;font-size:64px;color:#fff;flex:none;position:relative;display:flex;align-items:center;justify-content:center}
-.kface{position:absolute;inset:0;width:100%;height:100%}
-.kface .k-sing,.kface .k-spit{display:none}
-.recbtn.live .k-idle,.recbtn.spit .k-idle{display:none}.recbtn.live .k-sing{display:inline}.recbtn.spit:not(.live) .k-spit{display:inline}
-.k-blink{transform-origin:75px 76px;animation:blink 4.5s infinite}
-.recbtn .ico{position:absolute;right:-8px;top:-6px;width:52px;height:52px;border-radius:50%;background:var(--cell);box-shadow:0 4px 0 var(--lip);font-size:28px;display:flex;align-items:center;justify-content:center}
-.recbtn .ico:empty::after{content:'🎤'}
-.recbtn .ico{color:#E85A4F}
-@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.recbtn.live{background:#FF968C;color:#fff;box-shadow:0 7px 0 #E0655C,0 0 0 var(--ring,0px) rgba(232,90,79,.35)}
-.rec-say{font:600 34px Fredoka;line-height:1.25}
-.rec-say small{display:block;font:500 22px Fredoka;color:var(--soft);margin-top:4px}
-.wave{position:relative;height:250px;padding:18px}
-.wave canvas{width:100%;height:100%;display:block;touch-action:none}
-.tools{display:flex;gap:12px;align-items:center}
-.tools .sp,.recbottom .sp{flex:1}
-.hint{font:500 21px Fredoka;color:var(--soft);max-width:640px;line-height:1.3}
-.recbottom{display:flex;align-items:center;gap:16px}
-.bin{width:124px;height:124px;border-radius:50%;background:var(--well);box-shadow:inset 0 6px 0 rgba(59,42,26,.1);display:flex;align-items:center;justify-content:center;font-size:56px;transition:transform .15s,background .15s}
-.bin.over{transform:scale(1.18);background:#FFD9D3}
-.ghost{position:absolute;z-index:20;pointer-events:none;width:118px;height:118px;border-radius:28px;display:flex;align-items:center;justify-content:center;font-size:58px;transform:translate(-50%,-50%) scale(1.08) rotate(-6deg);box-shadow:0 14px 26px rgba(59,42,26,.25)}
 .padrow{display:flex;gap:12px;flex-wrap:nowrap}
 .pad{border:none;border-radius:28px;display:flex;align-items:center;justify-content:center;flex:none;transition:transform .08s;position:relative}
 .pad.hit{transform:scale(.9)}
-.big{width:118px;height:118px;font-size:58px}
-.pad .edit{position:absolute;right:-6px;top:-6px;width:40px;height:40px;border-radius:50%;background:var(--cell);box-shadow:0 3px 0 var(--lip);font-size:20px;display:flex;align-items:center;justify-content:center}
 </style>
-<section class="screen hide" id="s-record"><!-- 17 Dec: the old Record screen (its 733-part mic, buttons and buddy pads) is gone; the TV is the Record screen.
-  These empty stand-ins only keep older code that still names them from failing. Nothing here is ever shown. -->
-  <div hidden><button id="recbtn"></button><svg id="recring"></svg><span id="recico"></span><span id="recsay"></span><span id="mysounds"></span><canvas id="wave" width="1" height="1"></canvas><button id="undo"></button><button id="autochop"></button><div id="recpads"></div><div id="bin"></div></div>
-</section>
+
 
 <!-- BEATS -->
 <style>
@@ -551,58 +510,7 @@ input[type=range]::-moz-range-thumb{width:56px;height:56px;border-radius:50%;bac
 .L-phonel #s-tunes .eqc{display:none}.L-phonel #s-tunes:not(.hide){display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px}.L-phonel #tunepads{flex-direction:column;flex-wrap:wrap;justify-content:center;gap:10px}.L-phonel #tunepads .pad{width:62px;height:62px}.L-phonel #tunes{padding:14px 36px}
 
 
-/* ===== Record: the mic buddy invites, no paragraphs ===== */
-.rec-say{position:relative;font:600 30px Fredoka;line-height:1.1;background:#fff;color:var(--ink);border-radius:26px;padding:14px 24px;box-shadow:0 6px 0 rgba(170,110,85,.22);white-space:nowrap}
-.rec-say:before{content:'';position:absolute;left:-12px;top:50%;margin-top:-10px;border:10px solid transparent;border-right:14px solid #fff;border-left:0}
-.recbtn .ico{color:#E85A4F}.recbtn .ico:empty::after{content:none}.recbtn .ico svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.recbtn .rt{position:absolute;inset:-16px;border-radius:50%;pointer-events:none;background:conic-gradient(#E85A4F var(--p,0%),rgba(232,90,79,.15) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(farthest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));opacity:0;transition:opacity .2s}
-.recbtn.live .rt{opacity:1}
-/* before the first recording: the buddy is the whole screen */
-#s-record.rec-empty .well.wave,#s-record.rec-empty .tools,#s-record.rec-empty .recbottom{display:none!important}
-#s-record.rec-empty .rec-top{flex:1;flex-direction:column-reverse;justify-content:center;align-items:center;gap:34px;min-height:0!important}
-#s-record.rec-empty .rec-say{font-size:44px;padding:18px 34px}
-#s-record.rec-empty .rec-say:before{left:50%;top:auto;bottom:-14px;margin:0 0 0 -12px;border:12px solid transparent;border-top:16px solid #fff;border-bottom:0}
-#s-record.rec-empty .recbtn{width:320px!important;height:320px!important;box-shadow:0 12px 0 #E0655C}
-#s-record.rec-empty .recbtn .ico{width:92px;height:92px;right:-4px;top:4px}
-#s-record.rec-empty .recbtn:not(.live){animation:recbob 2.6s ease-in-out infinite}
-#s-record.rec-empty .recbtn:not(.live):after{content:'';position:absolute;inset:0;border-radius:50%;border:8px solid #FF968C;animation:recpulse 2s ease-out infinite;pointer-events:none}
-@keyframes recbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
-@keyframes recpulse{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.5);opacity:0}}
-@media (prefers-reduced-motion:reduce){#s-record.rec-empty .recbtn:not(.live),#s-record.rec-empty .recbtn:not(.live):after{animation:none}}
-.L-phonep #s-record.rec-empty .recbtn{width:300px!important;height:300px!important}.L-phonel #s-record.rec-empty .recbtn{width:200px!important;height:200px!important}.L-phonel #s-record.rec-empty .rec-say{font-size:34px}
-#s-record .tools .hint{display:none!important}
 
-/* ===== Mic buddy (lavender): waiting 8 · listening F3 · spit · cheering 15. Character moves on 2s (steps) ===== */
-.recbtn.mbud{background:none!important;box-shadow:none!important;border-radius:0!important;aspect-ratio:300/420;height:auto!important;overflow:visible}
-.recbtn.mbud .kface{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.recbtn.mbud .ico,.recbtn.mbud .rt,.recbtn.mbud:after{display:none!important}
-.mbud .k-sing,.mbud .k-spit,.mbud .k-cheer,.mbud .mb-timer{display:none}
-.mbud.live .k-idle,.mbud.spit .k-idle,.mbud.cheer .k-idle{display:none}.mbud.live .k-sing,.mbud.live .mb-timer{display:inline}.mbud.live .mb-rings{display:none}
-.mbud.spit:not(.live) .k-spit{display:inline}.mbud.cheer:not(.live):not(.spit) .k-cheer{display:inline}
-.mbud .mb-body{transform-box:view-box;transform-origin:0 250px}
-.mbud .mb-r1,.mbud .mb-r2{transform-box:fill-box;transform-origin:center}
-#s-record .recbtn.mbud:not(.live){animation:mbbob 1.6s steps(19,end) infinite}
-#s-record .recbtn.mbud:not(.live) .mb-r1{animation:mbring 2s steps(24,end) infinite}#s-record .recbtn.mbud:not(.live) .mb-r2{animation:mbring 2s steps(24,end) -1s infinite}
-.mbud.cheer .mb-body{animation:mbcheer .5s steps(6,end) 3}
-@keyframes mbbob{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-10px) rotate(-1.5deg)}50%{transform:translateY(0) rotate(0)}75%{transform:translateY(-6px) rotate(1.5deg)}}
-@keyframes mbring{0%{transform:scale(.92);opacity:1}100%{transform:scale(1.12);opacity:0}}
-@keyframes mbcheer{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-22px) scale(.96,1.05)}70%{transform:translateY(2px) scale(1.08,.93)}}
-@media (prefers-reduced-motion:reduce){#s-record .recbtn.mbud,#s-record .recbtn.mbud .mb-r1,#s-record .recbtn.mbud .mb-r2,.mbud.cheer .mb-body{animation:none!important}}
-#s-record.rec-empty .recbtn.mbud{width:380px!important}.L-phonep #s-record.rec-empty .recbtn.mbud{width:420px!important}.L-phonel #s-record.rec-empty .recbtn.mbud{width:190px!important}
-.L-phonel #s-record.rec-empty .rec-top{flex-direction:row;gap:28px}.L-phonel #s-record.rec-empty .rec-say:before{left:-12px;top:50%;bottom:auto;margin:-10px 0 0;border:10px solid transparent;border-right:14px solid #fff;border-left:0}
-#s-record:not(.rec-empty) .recbtn.mbud{width:108px!important}.L-phonep #s-record:not(.rec-empty) .recbtn.mbud{width:110px!important}.L-phonel #s-record:not(.rec-empty) .recbtn.mbud{width:58px!important}
-#s-record.rec-empty .rec-top{gap:4px}
-html #s-record .rec-top .recbtn.mbud.mbud.mbud{height:auto!important;max-height:62vh}
-.mysounds{display:none;position:absolute;left:50%;bottom:34px;transform:translateX(-50%);border:none;background:#FBE5D8;border-radius:999px;padding:12px 20px;gap:10px;box-shadow:-5px -5px 10px rgba(255,255,255,.85),5px 6px 12px rgba(170,110,85,.32)}
-#s-record.rec-empty .mysounds{display:flex}#s-record:has(.recbtn.live) .mysounds{display:none!important}#s-record{position:relative}
-.mysounds .msb{width:56px;height:56px;display:block}.mysounds .msb svg{width:100%;height:100%;display:block}
-.mysounds:active{box-shadow:inset -4px -4px 8px rgba(255,255,255,.8),inset 4px 5px 10px rgba(170,110,85,.3)}
-.L-phonel .mysounds{bottom:14px;padding:8px 14px}.L-phonel .mysounds .msb{width:40px;height:40px}
-
-/* Record: the mic sings your sounds back (replaces the ptooey) */
-.mbud .k-out{display:none}.mbud.out:not(.live) .k-idle,.mbud.out:not(.live) .k-cheer{display:none}.mbud.out:not(.live) .k-out{display:inline}
-.mripple{position:absolute;border:7px solid;border-radius:50%;pointer-events:none;z-index:6}
-</style>
 <div id="fx"></div>
 <div class="veil hide" id="veil"><div class="picker" id="picker"></div></div>
 
@@ -819,47 +727,9 @@ function applyChop(keepEmoji){
 }
 function clampSel(){const m=Math.max(0,S.pads.length-1);S.tunePad=Math.min(S.tunePad,m);S.pianoPad=Math.min(S.pianoPad,m)}
 
-// ---------- recording ----------
-let rec=null,recStream=null,recChunks=[],recTimer=null,meter=null;
-$('recbtn').onclick=async()=>{
-  const a=ac();
-  if(rec){rec.stop();return}
-  if(!navigator.mediaDevices||!window.MediaRecorder){say('I can\'t record here');return}
-  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
-  try{recStream=await getMic({echoCancellation:false,noiseSuppression:false,autoGainControl:false})}
-  catch(e){say('I need the mic!');return}
-  stopTransport();
-  recChunks=[];rec=new MediaRecorder(recStream);
-  rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
-  rec.onstop=finishRec;
-  rec.start();
-  const an=a.createAnalyser();an.fftSize=1024;a.createMediaStreamSource(recStream).connect(an);
-  const buf=new Float32Array(an.fftSize),t0=performance.now();
-  $('recbtn').classList.add('live');$('recico').innerHTML=ico('stop');
-  meter=()=>{if(!rec)return;an.getFloatTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v));
-    $('recbtn').style.setProperty('--ring',Math.round(m*60)+'px');mbVoice(m);
-    const el=(performance.now()-t0)/1000,left=Math.ceil(15-el);say('I\'m listening!');$('recbtn').style.setProperty('--p',Math.min(100,el/15*100).toFixed(1)+'%');$('recring').setAttribute('stroke-dasharray',Math.min(100,el/15*100).toFixed(1)+' 100');
-    if(left<=0){rec.stop();return}requestAnimationFrame(meter)};
-  meter();
-};
-async function finishRec(){singRun++;
-  const blob=new Blob(recChunks,{type:rec.mimeType||'audio/mp4'});
-  rec=null;recStream.getTracks().forEach(t=>t.stop());
-  $('recbtn').classList.remove('live');$('recbtn').style.transform='';$('recico').innerHTML=ico('mic');$('recbtn').style.setProperty('--p','0%');$('recbtn').style.setProperty('--ring','0px');$('recring').setAttribute('stroke-dasharray','0 100');mbVoice(0);
-  try{
-    const ab=await blob.arrayBuffer();
-    const b=await new Promise((res,rej)=>ac().decodeAudioData(ab,res,rej));
-    const d=new Float32Array(b.length);for(let c=0;c<b.numberOfChannels;c++){const x=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]+=x[i]/b.numberOfChannels}
-    let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));if(pk>.001)for(let i=0;i<d.length;i++)d[i]*=.9/pk;
-    snap();S.take={rate:b.sampleRate,data:d};recHero=false;
-    applyChop(false);await freshAudio();singBack();
-  }catch(e){say('Oops! Try again?')}
-}
-// ask for the microphone in one place (the phone remembers a 'yes' for the rest of this visit)
+// ---------- shared microphone and audio recovery ----------
 async function getMic(opts){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no mic');return navigator.mediaDevices.getUserMedia({audio:opts})}
-// After the mic: switch the phone back to playback. An iPhone only lets NEW audio start right after a tap, and a recording
-// can end on its own (15 s clock), so: keep the audio that's already running if it's alive; if it died (iPad), swap in the
-// spare that the record tap unlocked; only build a brand-new one as a last resort (it will wait for the next touch).
+// Record unlocks a spare playback engine on the same user gesture. The CRT owns recording; Piano uses getMic for singing practice.
 let spareCtx=null;
 function primeSpareAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(spareCtx&&spareCtx.state!=='closed')return;try{spareCtx=new AC({latencyHint:'interactive'})}catch(e){spareCtx=new AC()}spareCtx.resume().catch(()=>{})}catch(e){}}
 async function freshAudio(why){alog('refresh audio: '+(why||'new recording'));
@@ -870,120 +740,11 @@ async function freshAudio(why){alog('refresh audio: '+(why||'new recording'));
   if(await tryRun(spareCtx)){ctx=spareCtx;spareCtx=null;master=null;alog('audio: switched to the spare');}else{ctx=null;master=null;alog('audio: rebuilt (waits for a touch)')}
   ac();rebuild();if(old&&old!==ctx)try{await old.close()}catch(e){}
 }
-$('mysounds').onclick=()=>{ac();recHero=false;renderRecord();say('Again?')};
-// the mic buddy squashes with your voice, stepped at 12 fps (animating "on 2s") so it feels hand-made
-let mbT=0;function mbVoice(m){const b=document.querySelector('#recbtn .mb-body');if(!b)return;const t=performance.now();if(m&&t-mbT<83)return;mbT=t;
-  if(!m||calm){b.style.transform='';return}const w=Math.min(1,m*1.8);b.style.transform=`translateY(${(-w*10).toFixed(1)}px) scale(${(1+w*.1).toFixed(3)},${(1-w*.06).toFixed(3)}) rotate(${((Math.random()-.5)*w*8).toFixed(1)}deg)`}
-// the mic buddy sings your recording back: each sound plays in full, he pulses and ripples on its syllables,
-// and its buddy rides out to its spot on that sound's last ripple (replaces the old "ptooey")
-function syllables(buf){ // start times (s) of the loud bits in a sound
-  const d=buf.getChannelData(0),sr=buf.sampleRate,hop=Math.round(sr*.01),env=[];
-  for(let i=0;i+hop<=d.length;i+=hop){let e=0;for(let j=i;j<i+hop;j++)e+=d[j]*d[j];env.push(Math.sqrt(e/hop))}
-  const sm=env.map((v,i)=>(v+(env[i-1]||v)+(env[i+1]||v))/3);let pk=0;for(const v of sm)pk=Math.max(pk,v);
-  const on=pk*.32,off=pk*.18,out=[];let up=false,last=-1;
-  sm.forEach((v,i)=>{const t=i*.01;if(!up&&v>on&&(last<0||t-last>.14)){out.push(t);last=t;up=true}else if(up&&v<off)up=false});
-  if(!out.length)out.push(0);return out}
-function micHead(){const r=$('recbtn').getBoundingClientRect(),sr=$('stage').getBoundingClientRect(),k=stageK;
-  return {x:(r.left-sr.left+r.width/2)/k,y:(r.top-sr.top+r.height*150/420)/k,r:r.width*.3/k}}
-function ripple(col){if(calm)return;const h=micHead(),d=document.createElement('div');d.className='mripple';
-  d.style.cssText=`left:${h.x}px;top:${h.y}px;width:${h.r*2}px;height:${h.r*2}px;margin:${-h.r}px 0 0 ${-h.r}px;border-color:${col}`;$('stage').append(d);
-  d.animate([{transform:'scale(1)',opacity:.95},{transform:'scale(2.6)',opacity:0}],{duration:620,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>d.remove()}
-function micPulse(){const m=$('recbtn');if(calm||!m.animate)return;  // a hop on 2s (stepped) for the hand-made feel
-  m.animate([{transform:'translateY(0) scale(1,1)'},{transform:'translateY(-16px) scale(.96,1.05)',offset:.4},{transform:'translateY(2px) scale(1.05,.95)',offset:.75},{transform:'translateY(0) scale(1,1)'}],{duration:330,easing:'steps(4,end)'})}
-function rideOut(i){const mic=$('recbtn'),el=document.querySelectorAll('#recpads .pad')[i];if(!el)return;el.style.opacity='';if(calm)return;
-  const mr=mic.getBoundingClientRect(),r=el.getBoundingClientRect(),dx=(mr.left+mr.width/2-(r.left+r.width/2))/stageK,dy=(mr.top+mr.height*150/420-(r.top+r.height/2))/stageK;
-  el.animate([{transform:`translate(${dx}px,${dy}px) scale(.2)`,opacity:0},{transform:`translate(${dx*.4}px,${dy*.4-80}px) scale(.9)`,opacity:1,offset:.5},{transform:'translate(0,-14px) scale(1.1,.9)',offset:.82},{transform:'none'}],{duration:560,easing:'cubic-bezier(.3,.7,.4,1)'})}
-let singRun=0;
-function singBack(){const run=++singRun,mic=$('recbtn'),a=ac(),pads=[...document.querySelectorAll('#recpads .pad')];
-  pads.forEach(el=>el.style.opacity='0');say('Listen!');
-  const at=(t,fn)=>setTimeout(()=>{if(run===singRun&&!rec)fn()},Math.max(0,(t-a.currentTime)*1000));
-  let T=a.currentTime+.25;
-  S.pads.forEach((p,i)=>{const b=bufs[i];if(!b)return;const col=COLORS[colOf(i)][0],syl=syllables(b),t0=T;
-    hit(i,t0);at(t0,()=>mic.classList.add('out'));
-    syl.forEach((s,k)=>at(t0+s,()=>{micPulse();ripple(col);if(k===syl.length-1)rideOut(i)}));
-    T=t0+b.duration+.18});
-  at(T,()=>{mic.classList.remove('out');pads.forEach(el=>el.style.opacity='');mic.classList.add('cheer');say('Yay!');
-    setTimeout(()=>{mic.classList.remove('cheer');if(!rec)say('Again?')},1800)})}
-// the mic buddy talks in a tiny speech bubble: a few words, never a paragraph
-function say(a){const r=$('recsay');if(r.textContent===a)return;r.textContent=a;if(!calm&&r.animate)r.animate([{transform:'scale(.6)',opacity:0},{transform:'scale(1.08)',opacity:1,offset:.6},{transform:'scale(1)'}],{duration:320,easing:'cubic-bezier(.3,.7,.4,1)'})}
 
-// ---------- waveform: tap to hear, drag to make a part, pull edges ----------
-const cv=$('wave'),g=cv.getContext('2d');let drag=null,making=null,downAt=null;
+// ---------- undo shared by the CRT editor ----------
 const undoStack=[];
 function snap(){undoStack.push({pads:JSON.stringify(S.pads),take:S.take});if(undoStack.length>30)undoStack.shift()}
-$('undo').onclick=()=>{ac();if(!undoStack.length){toast('Nothing to undo');return}const u=undoStack.pop();S.pads=JSON.parse(u.pads);S.take=u.take;clampSel();rebuild();renderAll();save();toast('Undone ↩️')};
-const bImgs={};
-function buddyImg(i){const k=i+':'+faceOf(i);if(bImgs[k])return bImgs[k];const im=new Image();im.onload=()=>drawWave();
-  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(buddySVG(i).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" '));return bImgs[k]=im}
-function drawWave(){
-  // match the canvas to the box it's shown in, so the sound never looks stretched (phones have a taller, narrower box)
-  {const w=cv.clientWidth|0,h=cv.clientHeight|0;if(w>50&&h>50&&(cv.width!==w||cv.height!==h)){cv.width=w;cv.height=h}}
-  const W=cv.width,H0=cv.height;g.clearRect(0,0,W,H0);if(!S.take)return;
-  // a tall box (upright phone) wraps the recording onto 2 rows, like a line of text, so the sound isn't stretched
-  const R=waveRows(),GAP=R>1?14:0,H=(H0-GAP*(R-1))/R;
-  const {rate,data}=S.take,dur=data.length/rate,X=t=>t/dur*W*R,step=data.length/(W*R);
-  for(let r=0;r<R;r++){g.save();g.translate(-r*W,r*(H+GAP));g.beginPath();g.rect(r*W,0,W,H);g.clip();
-  S.pads.forEach((p,i)=>{if(p.lib)return;const [c,l]=COLORS[colOf(i)];g.fillStyle=l;g.beginPath();g.roundRect(X(p.s),4,X(p.e)-X(p.s),H-8,14);g.fill();
-    g.fillStyle=c;g.beginPath();g.roundRect(X(p.s)-2,26,12,H-52,6);g.fill();g.beginPath();g.roundRect(X(p.e)-10,26,12,H-52,6);g.fill();
-    g.fillStyle='#fff';g.beginPath();g.roundRect(X(p.s)+1,H/2-22,6,44,3);g.fill();g.beginPath();g.roundRect(X(p.e)-7,H/2-22,6,44,3);g.fill();
-    const im=buddyImg(i);const va=Math.max(X(p.s),r*W),vb=Math.min(X(p.e),r*W+W),cx=(va+vb)/2;  // buddy sits in the middle of the part on this row
-    if(im.complete&&im.naturalWidth&&vb-va>30)g.drawImage(im,cx-22,10,44,44)});
-  if(making){const a=Math.min(making.a,making.b),b=Math.max(making.a,making.b),c=COLORS[nextCol()][0];
-    g.fillStyle=c+'40';g.strokeStyle=c;g.lineWidth=4;g.setLineDash([12,8]);g.beginPath();g.roundRect(X(a),4,X(b)-X(a),H-8,14);g.fill();g.stroke();g.setLineDash([])}
-  g.fillStyle='#3B2A1A';
-  for(let x=r*W;x<(r+1)*W;x++){let m=0;const i0=Math.floor(x*step),i1=Math.floor((x+1)*step);for(let i=i0;i<i1;i++){const v=Math.abs(data[i]);if(v>m)m=v}
-    const h=Math.max(2,m*(H-80));g.fillRect(x,H/2+16-h/2,1,h)}
-  g.restore()}
-}
-function waveRows(){return cv.clientHeight>cv.clientWidth*.9?2:1}
-const dur=()=>S.take.data.length/S.take.rate;
-function cvT(e){const r=cv.getBoundingClientRect(),R=waveRows(),row=Math.max(0,Math.min(R-1,Math.floor((e.clientY-r.top)/r.height*R)));
-  return Math.max(0,Math.min(dur(),(row+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)))/R*dur()))}
-function pxPer(){const r=cv.getBoundingClientRect();return dur()/(r.width*waveRows())}
-cv.onpointerdown=e=>{
-  if(!S.take)return;ac();const t=cvT(e),tol=pxPer()*30;cv.setPointerCapture(e.pointerId);downAt={x:e.clientX,t};
-  let best=null,bd=tol;S.pads.forEach((p,i)=>{for(const k of['s','e']){const d=Math.abs(p[k]-t);if(d<bd){bd=d;best={i,k}}}});
-  if(best){snap();drag=best;return}
-  const inside=S.pads.findIndex(p=>t>=p.s&&t<=p.e);
-  if(inside<0)making={a:t,b:t};
-};
-cv.onpointermove=e=>{
-  if(drag){const p=S.pads[drag.i],t=cvT(e),prev=S.pads[drag.i-1],next=S.pads[drag.i+1];
-    if(drag.k==='s')p.s=Math.max(prev?prev.e:0,Math.min(t,p.e-.04));else p.e=Math.min(next?next.s:dur(),Math.max(t,p.s+.04));drawWave();return}
-  if(making){let t=cvT(e);const a=making.a;
-    S.pads.forEach(p=>{if(t>a&&p.s>=a)t=Math.min(t,p.s);if(t<a&&p.e<=a)t=Math.max(t,p.e)});making.b=t;drawWave()}
-};
-cv.onpointerup=e=>{
-  if(drag){const i=drag.i;drag=null;rebuild();renderAll();save();hit(i);return}
-  if(making){const making0=making.a,a=Math.min(making.a,making.b),b=Math.max(making.a,making.b);making=null;
-    if(b-a>=.05){if(S.pads.length>=MAXPADS){toast('8 sounds is the most!');drawWave();return}
-      snap();const at=S.pads.filter(p=>p.e<=a).length;S.pads.splice(at,0,newPad(a,b,S.pads.length));clampSel();rebuild();renderAll();save();hit(at)}
-    else{const p=snapPart((making0||a));if(p){snap();const at=S.pads.filter(q=>q.e<=p[0]+1e-6).length;S.pads.splice(at,0,newPad(p[0],p[1],S.pads.length));clampSel();rebuild();renderAll();save();hit(at)}else drawWave()}return}
-  if(downAt&&Math.abs(e.clientX-downAt.x)<14){const t=downAt.t,inside=S.pads.findIndex(p=>t>=p.s&&t<=p.e);if(inside>=0)hit(inside)}
-  downAt=null;
-};
-// find the loud bit nearest a tap that doesn't overlap an existing part
-function snapPart(t){if(S.pads.length>=MAXPADS){toast('8 sounds is the most!');return null}const D=dur();let lo=0,hi=D;S.pads.forEach(p=>{if(p.e<=t)lo=Math.max(lo,p.e);if(p.s>=t)hi=Math.min(hi,p.s)});
-  const segs=autoChop(S.take).map(([a,b])=>[Math.max(a,lo),Math.min(b,hi)]).filter(([a,b])=>b-a>.04);let best=null,bd=1e9;
-  for(const sg of segs){const d=t<sg[0]?sg[0]-t:t>sg[1]?t-sg[1]:0;if(d<bd){bd=d;best=sg}}
-  if(best&&bd<.6)return best;const a=Math.max(lo,t-.15),b=Math.min(hi,t+.15);return b-a>.04?[a,b]:null}
-cv.onpointercancel=()=>{drag=null;making=null;downAt=null;drawWave()};
-$('autochop').onclick=()=>{ac();snap();applyChop(true)};
-
-// ---------- drag a pad into the bin ----------
-function binDrag(el,i,e){
-  const start={x:e.clientX,y:e.clientY};let ghost=null;const bin=$('bin');
-  const over=ev=>{const r=bin.getBoundingClientRect();return ev.clientX>r.left-20&&ev.clientX<r.right+20&&ev.clientY>r.top-20&&ev.clientY<r.bottom+20};
-  const move=ev=>{if(!ghost&&Math.hypot(ev.clientX-start.x,ev.clientY-start.y)>14){ghost=document.createElement('div');ghost.className='ghost';ghost.innerHTML=buddySVG(i);
-      ghost.style.background=COLORS[colOf(i)][1];$('stage').append(ghost);el.style.opacity=.3}
-    if(ghost){const sr=$('stage').getBoundingClientRect();ghost.style.left=(ev.clientX-sr.left)/stageK+'px';ghost.style.top=(ev.clientY-sr.top)/stageK+'px';bin.classList.toggle('over',over(ev))}};
-  const up=ev=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);
-    bin.classList.remove('over');el.style.opacity='';
-    if(ghost){ghost.remove();
-      if(ev.type==='pointerup'&&over(ev)){if(S.pads.length<=1){toast('Keep at least one sound!');return}
-        snap();S.pads.splice(i,1);clampSel();rebuild();renderAll();save();squash(bin,1.4);toast('In the bin! Undo brings it back')}}};
-  addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
-}
+function undoTake(){ac();if(!undoStack.length){toast('Nothing to undo');return}const u=undoStack.pop();S.pads=JSON.parse(u.pads);S.take=u.take;clampSel();rebuild();renderAll();save();toast('Undone ↩️')}
 
 // ---------- sound buddies: flat kawaii faces that sing when their sound plays ----------
 const BF=(()=>{const L=30,R=70,Y=64,M=73,INK='#2E2220',MO='#6B2430',TO='#FF8FA3';
@@ -1287,11 +1048,7 @@ function pickInst(id,scroll){if(S.pianoInst===id){if(scroll)centerWheel(true);re
   const it=wheelItems().find(x=>x.id===id);toast(it.pad!=null?it.n+' '+(it.pad+1):it.e+' '+it.n);pianoOn('preview',S.pianoBase+12);setTimeout(()=>pianoOff('preview'),350)}
 $('wheel').addEventListener('scroll',()=>{if(wheelLock)return;clearTimeout(wheelT);wheelT=setTimeout(()=>{const w=$('wheel'),mid=w.scrollLeft+w.clientWidth/2;let best=null,bd=1e9;
   [...w.children].forEach(b=>{const d=Math.abs(b.offsetLeft+b.offsetWidth/2-mid);if(d<bd){bd=d;best=b}});if(best)pickInst(best.dataset.id,false)},140)});
-function renderRecord(){
-  if(window.CRT)return;   // 17 Dec: the TV draws Record; don't rebuild the old screen's buddy pads on every change
-  $('s-record').classList.toggle('rec-empty',!S.take||recHero);const ms=$('mysounds');if(ms)ms.innerHTML=S.pads.slice(0,4).map((p,i)=>'<span class="msb">'+buddySVG(i)+'</span>').join('');if(!$('recico').innerHTML.trim()&&!rec)$('recico').innerHTML=ico('mic');
-  const rp=$('recpads');rp.innerHTML='';S.pads.forEach((p,i)=>{const el=padEl(i,'big',null,true);const h=document.createElement('span');h.className='kheart'+(libHas(i)?' on':'');h.innerHTML=ico('heart');h.onpointerdown=e=>{e.stopPropagation();keepSound(i,h)};el.append(h);el.addEventListener('pointerdown',e=>{if(!e.target.classList.contains('edit'))binDrag(el,i,e)});rp.append(el)});drawWave();
-}
+
 function paint(){
   const tc=COLORS[colOf(S.tunePad)][0];
   S.pads.forEach((p,r)=>beatCells[r]&&beatCells[r].forEach((c,s)=>{const on=p.beats[s];c.classList.toggle('on',!!on);c.style.background=on?COLORS[colOf(r)][0]:'';c.classList.toggle('now',s===now)}));
@@ -1331,6 +1088,7 @@ function startRoll(i,b){const a=ac();if(!a||rolls[i])return;const half=stepDur()
   let next=timer?origin+Math.ceil((a.currentTime+.03-origin)/half)*half:a.currentTime+.03;
   rolls[i]={t:setInterval(()=>{const h=stepDur()/2;while(next<a.currentTime+.1){drumHit(i,b,next);next+=h}},20)}}
 function stopRoll(i){if(rolls[i]){clearInterval(rolls[i].t);delete rolls[i]}}
+function renderRecord(){/* Record is rendered by the CRT; retain this shared refresh hook. */}
 function renderAll(){renderRecord();renderBeats();renderTunes();renderPiano();renderDrums();paint();attachFX()}
 
 // ---------- transport ----------
@@ -1895,9 +1653,9 @@ $('speedRow').innerHTML='<div class="fxecho" style="width:520px">'+ico('snail')+
 $('tempo2').oninput=e=>{$('tempo').value=e.target.value;$('tempo').oninput({target:$('tempo')});tempoNum();$('t2n').textContent=e.target.value};
 $('fxEcho').oninput=e=>{ac();FX.echo=+e.target.value/100;applyFX()};$('fxEcho').onchange=()=>save();
 function show(t){if(t==='voices'||t==='song')t='beats';cur=t;newPage(t);   /* Song Maker is 'coming soon' (user 21:55) */   /* Silly Voices was removed 18 Dec: an old saved 'voices' opens Beats */shelf(null);requestAnimationFrame(()=>tempoNum&&tempoNum());$('dkLib').classList.toggle('hide',t!=='record');if(LAYOUT.name.startsWith('phone'))$('dkSpeed').classList.toggle('hide',!['beats','tunes','drums','paint','dj'].includes(t));$('dkSound').classList.toggle('hide',t!=='piano');$('dkRec').classList.toggle('hide',t!=='piano');
-  ['record','beats','tunes','piano','drums','copy','paint','song','dj'].forEach(x=>$('s-'+x).classList.toggle('hide',x!==t));
+  ['beats','tunes','piano','drums','copy','paint','song','dj'].forEach(x=>$('s-'+x).classList.toggle('hide',x!==t));
   const night=t==='piano';$('stage').classList.toggle('night',night);$('stage').classList.toggle('glass',night||t==='drums');document.body.style.background=night?'#120D1F':'';
-  $('bar').classList.toggle('hide',['record','piano','copy','song'].includes(t));if(t!=='song'&&songMode){songMode=false;stopTransport()}if(t==='copy'){renderJam()}if(t==='paint'){paintDirty=true;renderPaint()}if(t==='song')renderSong();if(t==='dj')renderDJ();if(t==='record'){stopTransport();drawWave()}if(FXHOST[t]&&!(typeof NEWP!=='undefined'&&NEWP[t]))startFX();   /* old Drums kaleidoscope must not draw under the new page */if(t==='piano'){renderWheel();centerWheel(false);preloadRange();drawKbMap();renderChips()}}
+  $('bar').classList.toggle('hide',['record','piano','copy','song'].includes(t));if(t!=='song'&&songMode){songMode=false;stopTransport()}if(t==='copy'){renderJam()}if(t==='paint'){paintDirty=true;renderPaint()}if(t==='song')renderSong();if(t==='dj')renderDJ();if(t==='record'){stopTransport()}if(FXHOST[t]&&!(typeof NEWP!=='undefined'&&NEWP[t]))startFX();   /* old Drums kaleidoscope must not draw under the new page */if(t==='piano'){renderWheel();centerWheel(false);preloadRange();drawKbMap();renderChips()}}
 $('pplay').onclick=()=>{$('play').onclick()};
 
 // ---------- saving (stays on this iPad) ----------

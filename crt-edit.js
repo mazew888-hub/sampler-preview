@@ -38,7 +38,7 @@ C.H.down=(p,e)=>{
   if(!best)S.pads.forEach((pd,i)=>{if(pd.lib||best)return;for(const g of C.segsOf(i)){if(Math.abs(q.y-g.cy)>56*L().k)continue;const lo=Math.min(g.xa,g.xb),hi=Math.max(g.xa,g.xb);
     if(q.x>=lo-4&&q.x<=hi+4){const ds=Math.abs(q.x-g.xa),de=Math.abs(q.x-g.xb);best={i,side:(ds<=de&&g.starts)||!g.ends?'s':'e',r:g.r};break}}});
   if(best){snap();A={k:'edge',...best,lifted:lifted};liftPart(best.i,best.side);{const g=C.segsOf(best.i).find(z=>z.r===best.r)||C.segsOf(best.i)[0];A.cy=g?g.cy:q.y}C.bulge(true,q.x,A.cy);return true}
-  const r=rowAt(q);if(r){const t=tOn(r,q.x);const inside=S.pads.findIndex(z=>!z.lib&&t>=z.s&&t<=z.e);if(inside<0){A={k:'tap',r,x0:q.x,t};return true}}
+  const r=rowAt(q);if(r){const t=tOn(r,q.x);const inside=S.pads.findIndex(z=>!z.lib&&t>=z.s&&t<=z.e);if(inside>=0){C.poke(inside);return true}if(inside<0){A={k:'tap',r,x0:q.x,t};return true}}
   return lifted};
 C.root.addEventListener('pointermove',e=>{if(!A)return;const p=C.pt(e);
   if(A.k==='edge'){const qx=C.liftOn&&C.liftOn()?C.unmapX(p.x):p.x,pd=S.pads[A.i],r=A.r,t=tOn(r,qx),prev=S.pads[A.i-1],next=S.pads[A.i+1];
@@ -46,7 +46,7 @@ C.root.addEventListener('pointermove',e=>{if(!A)return;const p=C.pt(e);
   if(A.k==='bud'){A.x=p.x;A.y=p.y;(A.hist=A.hist||[]).push([now(),p.x,p.y]);if(A.hist.length>8)A.hist.shift();if(!A.moved&&Math.hypot(p.x-A.x0,p.y-A.y0)>10){A.moved=true;clearTimeout(A.hold);startDrag()}if(A.moved)C.loop()}});
 const up=e=>{if(!A)return;const a=A;A=null;
   // the row stays lifted after an edit, so you can lift your finger and touch again; tap empty space or a buddy to let it go
-  if(a.k==='edge'){rebuild();renderAll();save();C.draw();if(C.liftOn&&C.liftOn())window.__editI=a.i;else C.editPulse&&C.editPulse(a.i);return}   // 17 Dec beat 12: no replay here; the edited buddy gets its burst when the rainbow drops (or now, if nothing is lifted)
+  if(a.k==='edge'){rebuild();renderAll();save();C.draw();C.poke(a.i);if(C.liftOn&&C.liftOn())window.__editI=a.i;else C.editPulse&&C.editPulse(a.i);return}   // 17 Dec beat 12: no replay here; the edited buddy gets its burst when the rainbow drops (or now, if nothing is lifted)
   if(a.k==='tap'){const sp=snapPart(a.t);if(sp){snap();if(LIFT){if(LIFT.fx)LIFT.fx.dur=1e-4;LIFT=null}const at=S.pads.filter(q=>q.e<=sp[0]+1e-6).length;S.pads.splice(at,0,newPad(sp[0],sp[1],S.pads.length));clampSel();rebuild();hit(at);renderAll();save();const mv=[];for(let j=at+1;j<Math.min(8,S.pads.length);j++)mv.push([j,j-1]);C.draw();   /* SPEED: the new part sounds the moment it exists, before the redraw + save */C.react('laugh',900);{const q=C.bulgePt(a.x0,a.r.y);C.sparks(q[0],q[1],COLORS[colOf(at)][0])}if(at<8)C.rideNew(at,mv)}return}
   if(a.k==='bud'){clearTimeout(a.hold);if(!a.moved){C.poke(a.i);return}endDrag(a)}};
 C.dbg=()=>A;C.root.addEventListener('pointerup',up);C.root.addEventListener('pointercancel',up);

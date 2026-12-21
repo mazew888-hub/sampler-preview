@@ -1048,7 +1048,7 @@ root.addEventListener('pointerdown',e=>{ac();wake();const p=pt(e);
   const b=hitButton(p);
   if(M.mode==='hero')return;
   if(b==='wand'){if(S.take)magicSplit();return}
-  if(b==='undo'){$('undo').onclick();return}
+  if(b==='undo'){undoTake();return}
   if(b==='fx'){$('dkFx').click();return}
   if(b==='chan'){$('dkMode').click();return}
   if(b==='tile'){window.CRTLIB&&CRTLIB.open();return}
