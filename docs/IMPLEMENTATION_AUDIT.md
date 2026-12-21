@@ -492,3 +492,14 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 ## 29. buddycheck7 deployment status (2026-12-21)
 
 **Deployed:** Preview Pages workflow 50766581649 completed successfully for commit a2b5b67327fa1791e114e8f8c2d1601c0eb5a8d9. This includes the Buddy sprite lifecycle tracking, per-Buddy render snapshot, concise on-screen diagnostic, and buddycheck7 cache key. **Not yet verified:** No device diagnostic output has yet been captured to establish which render stage is failing. A later documentation-only workflow was still in progress; it does not alter the runtime diagnostic.
+
+
+### 30. Pre-countdown beep — exact startup sequence clarified (2026-12-21)
+
+**Observed (user/device):** The sequence is: title screen → Buddy jumps from the title logo to the top-left position → Buddy lands → Buddy sits briefly → isolated beep → countdown begins. The beep has no visible/action association and therefore feels detached from the interaction.
+
+**Correction to the investigation framing:** Do not treat this primarily as an old-take poof symptom. The earlier source inspection found a tone in the landed old-take poof path before countdown scheduling, but that is only a candidate until it is matched to this exact title-to-recording flow. The new observation specifically identifies the startup sequence after the title screen.
+
+**Next source trace:** Follow the title-screen exit, Buddy launch/landing callback, post-landing pause, beep/tone invocation, and countdown timer in execution order. Determine whether the tone is part of the startup sequence, a leftover poof/confirmation cue, or a separate scheduled sound. Record the call site and timing before making a targeted change.
+
+**Status:** User observation clarified; no runtime change made. Do not remove the tone based on the earlier hypothesis alone. Keep source and preview synchronized on `cleanup/record-legacy-removal`; do not touch `main` or `release`.
