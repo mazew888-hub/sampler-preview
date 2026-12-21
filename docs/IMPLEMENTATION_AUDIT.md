@@ -596,3 +596,18 @@ This is a **source-proven mechanism and strong hypothesis**, not yet a confirmed
 The earlier `POOF.buds` change (`1da5483`) is a separate temporary old-take-clearing mechanism. Its reset is scheduled when the clearing sequence transitions to countdown; it is not currently the strongest explanation for persistent invisibility. The later arrival gate (`arrived[i]`) is also separate and should not be treated as the initiating change without evidence.
 
 **Status:** source-discovered; strong hypothesis; not device-verified. No runtime code changed.
+
+
+## 2026-12-21 — Recovered pre-removal rendering investigation evidence
+
+Inspected the pre-removal checkpoint `c3ba76201c0802f1e575c9880c78abacb37f0f7e`.
+
+At the top of `index.html`, a source comment explicitly documents that the old screens underneath the CRT “were still drawing every frame under the TV, and showed through at startup.” The associated rule hides `#fit` while `html.tv` is active and pauses CSS animations in that subtree. This is evidence of an underlying screen-layer rendering/lifecycle problem, not merely an obsolete Record screen.
+
+At that checkpoint, the hidden `#fit` layer contains `s-record`, `s-beats`, `s-tunes`, `s-drums`, `s-piano`, `s-voices`, `s-copy`, `s-paint`, `s-song`, and `s-dj`. These correspond to then-existing app screens/modes. Do not label all of them obsolete or delete them based on this evidence: the comment proves continued drawing beneath the CRT, not that their features were unused. Trace their rendering loops and ownership separately from their CSS visibility.
+
+The same checkpoint contains a separate cream `#splash` / `#splashimg` / `#splashname` startup overlay. A later source comment says the old cream “Echo Pop” splash was deleted because it flashed before the CRT start screen. This is distinct from both the underlying mode-screen layer and the retired standalone Record UI.
+
+**Recovered distinction:** (1) old cream startup splash; (2) underlying app screen layer continuing to draw beneath the CRT; (3) retired standalone Record screen. Treat these as separate findings. “Hidden” does not mean “unused,” and “still drawing” does not mean “safe to delete.” The original cleanup scope must be reconstructed before choosing removal boundaries.
+
+Evidence: checkpoint `c3ba76201c0802f1e575c9880c78abacb37f0f7e`, `index.html` line 16 and lines 53–55; Record-screen removal commit `ca5f783ca10551712315141306f34e295a2021bc`.
