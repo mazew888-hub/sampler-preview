@@ -791,3 +791,40 @@ Other recurring intervals in `index.html` are tied to live operations: sound-eff
 **Next single action:** trace the startup visibility/stacking sequence frame by frame in source and history: initial `html.tv` / `booting` classes, when `#crt` is created and shown, the `sync()` transitions, the stacking contexts and any descendants of `#fit` that can override inherited visibility, and any other top-level layers that can appear above the CRT. Identify the first point at which an old screen can actually paint. Do not make runtime changes until this explains the reported bleed and identifies the smallest fix.
 
 **Scope lock remains unchanged:** no work on Buddy presentation, save/Continue/Gallery, audio polish, unrelated mode defects, or broad refactoring. No cleanup candidate is to be changed merely because it is hidden or continuously scheduled.
+
+
+## 2026-12-21 — Startup visibility and stacking trace: no source-level paint path identified yet
+
+Continued the same cleanup investigation through the original visibility commits, current startup code, and the active page's stacking layers. No runtime code was changed.
+
+### Relevant history
+
+- `d5efc431692b1b204dca49dc72e4c171371b457a` (17 Dec): introduced the initial `<html class="tv">`, `html.tv #fit { visibility:hidden }`, and the `sync()` update that toggles the `tv` class with the Record CRT's visibility. Its commit message explicitly says the old screens kept animating underneath and showed through at startup.
+- `630ed4a836abbe25af0e222c6d5a64765def77c9` (18 Dec): added the `booting` class and `html.booting #fit { visibility:hidden }`, with removal on `echopop-boot-done` and a 20-second fallback. Its stated purpose was to keep old pages hidden until the start screen hands over.
+- `ca5f783ca10551712315141306f34e295a2021bc` / `d26d8e96643ee2967016bd3ace71a25c879a68b4` (17 Dec): removed the old standalone Record-screen contents. This is later than the original TV-hide rule and does not introduce that rule.
+- `3ae92c9fcc95604a2029a23079311560d7882908` (19 Dec): removed an old preview copy that still had the cream start screen. This is a historical preview/cache-related cleanup lead, not evidence that the current branch still contains that splash.
+
+### Current source sequence
+
+1. The HTML document begins with `class="tv"`; the static hide rule is in the head before `#fit` is parsed. The separate `booting` class is also added in the head before the app body is parsed.
+2. The main app initializes `cur='record'` (`index.html` around line 1614). The CRT's `visible()` returns whether `cur === 'record'`; `sync()` toggles the CRT root's `hide` class and the document's `tv` class together (`crt.js` around lines 1109 and 1171).
+3. `crt.js` creates the CRT root with class `hide`, then schedules `sync()` immediately and also wraps `show()` so mode changes call `sync()`. The app later calls `show(cur)` after its initial state load.
+4. The CRT root is fixed to the viewport, has an opaque background, and uses z-index 60. The boot screen/canvas sit above it at z-index approximately 2.1 billion and are removed by the boot handoff.
+5. `#fit` is hidden while `html.tv` is present. The only explicit visibility overrides found beneath it are the open shelf and shelf veil, intended to be shown above the CRT. The `#fit` z-index is raised to 65 only while `tvshelf` is active.
+6. Other top-level layers found: the new-page iframe is initially `display:none` at z-index 60; the orientation overlay is z-index 95 and is displayed only in landscape; the performance version marker and diagnostic labels use very high z-indexes only in diagnostic contexts.
+
+### Service worker check
+
+Current `sw.js` uses cache name `echo-pop-v66`, calls `skipWaiting()` and `clients.claim()`, and uses network-first fetches for navigations and HTML/JS/JSON, falling back to cache only when the network request fails. This does not rule out a stale/offline client, but the source does not show a normal cache-first path that would routinely serve an old HTML/JS build.
+
+### What this establishes — and what it does not
+
+**Source-discovered:** the intended startup path hides `#fit` before body parsing; the CRT root is opaque and above the ordinary app; the TV and boot visibility classes are both present; the old standalone Record markup was removed separately; the active source does not reveal a normal startup transition that should expose `#fit`.
+
+**Not established:** which exact pixels/content the user is seeing; whether the visible material is actually the old `#fit` app, an old CRT composition, the prior cream splash, or another layer; whether a device/browser is running a stale client; whether a runtime class/stacking state differs from the source's intended startup state.
+
+The source therefore does **not** justify another speculative CSS patch or deleting any screen. We need to identify the actual visible layer before changing code.
+
+### Next single action
+
+Obtain one screenshot or short screen recording of the exact moment the old screen appears, ideally showing the complete device display and the startup transition. Use it to identify the visual layer, then trace only that layer's owner and first paint. Until that evidence exists, do not change the TV hide rule, boot sequence, CRT root, service worker, or mode loops.
