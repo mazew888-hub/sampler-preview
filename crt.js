@@ -821,6 +821,7 @@ function loop(){if(!raf)raf=requestAnimationFrame(frame)}
 // ---------- recording: leap, 3-2-1, SING!, the rainbow pours out with your voice ----------
 const LIVE={level:0,lev:[],t0:0,stopAt:0,stretch0:0,pulses:[],last:0,drawnF:0,head0:0};
 let stopDone=null,stopDoneRes=null,RECSTART='';
+let rec=null,recStream=null,recChunks=[];
 async function startFlow(o={}){if(FLOW.busy||['leap','count','rec','stopped','intro','rewind'].includes(M.mode))return;FLOW.busy=true;
   const a=ac();try{window.primeSpareAudio&&primeSpareAudio()}catch(e){}try{stopTransport()}catch(e){}   // this tap also unlocks a spare audio for after the mic
   // you feel the tap straight away: he pops, lights up and rings burst off him
@@ -886,7 +887,7 @@ function bigCount(txt,dur,go){const cx=L.W/2,cy=L.H*.44,fs=go?170:230;
     o+=`<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="SP" font-size="${fs}" fill="${INK}" stroke="#2B2A2D" stroke-width="3">${txt}</text></g></g>`;
     if(go&&q<.6){const e=eout(q/.6);o=ring(cx,cy,60+260*e,'#FFE7C2',10*(1-e)+1,1-e)+o}
     return o})}
-function beginRec(stream){RECSTART='RECORDER';recStream=stream;recChunks=[];rec=new MediaRecorder(recStream);rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};rec.onstop=finishRec;RECSTART='RECORDER START';rec.start();
+function beginRec(stream){RECSTART='RECORDER';if(typeof finishRec!=='function')throw new Error('record finalizer unavailable');recStream=stream;recChunks=[];rec=new MediaRecorder(recStream);rec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};rec.onstop=finishRec;RECSTART='RECORDER START';rec.start();
   // Safari only runs audio nodes that lead to the speakers: the level meter goes through a silent gain so it actually gets data on iPhone/iPad
   RECSTART='AUDIO CONTEXT';const a=ac(),an=a.createAnalyser(),mute=a.createGain();an.fftSize=1024;mute.gain.value=0;RECSTART='MIC SOURCE';a.createMediaStreamSource(recStream).connect(an);RECSTART='AUDIO ROUTE';an.connect(mute);mute.connect(a.destination);
   const buf=new Float32Array(an.fftSize);
@@ -895,6 +896,31 @@ function beginRec(stream){RECSTART='RECORDER';recStream=stream;recChunks=[];rec=
   const tick=()=>{if(M.mode!=='rec'){try{an.disconnect();mute.disconnect()}catch(e){}return}an.getFloatTimeDomainData(buf);let raw=0;for(const v of buf)raw=Math.max(raw,Math.abs(v));LIVE.peak=Math.max(LIVE.peak*.997,raw);const m=Math.min(1,raw/Math.max(.02,LIVE.peak));LIVE.level=m;const el=now()-LIVE.t0;LIVE.lev.push([el,m]);
     if(m>.45&&el-LIVE.last>.3){LIVE.last=el;const v=Math.min(1,m*1.8);LIVE.pulses.push({t:now(),v});echo(.45+.55*v);try{const hp=at(rbHead>0&&rbHead<1e8?rbHead:L.LA);sparks(hp[0],hp[1],[BL,YE,OR][LIVE.pulses.length%3])}catch(e){}}   // 17 Dec: loud bits spark
     if(el>=REC_MAX){stopRec();return}requestAnimationFrame(tick)};tick();loop()}
+
+async function finishRec(){
+  const ended=rec,stream=recStream,chunks=recChunks;
+  rec=null;recStream=null;recChunks=[];
+  try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  try{
+    const blob=new Blob(chunks,{type:ended&&ended.mimeType||'audio/mp4'});
+    if(!blob.size)throw new Error('empty recording');
+    const ab=await blob.arrayBuffer();
+    const b=await new Promise((resolve,reject)=>ac().decodeAudioData(ab,resolve,reject));
+    const d=new Float32Array(b.length);
+    for(let ch=0;ch<b.numberOfChannels;ch++){const x=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]+=x[i]/b.numberOfChannels}
+    let pk=0;for(const v of d)pk=Math.max(pk,Math.abs(v));
+    if(pk>.001)for(let i=0;i<d.length;i++)d[i]*=.9/pk;
+    snap();S.take={rate:b.sampleRate,data:d};
+    FRESHOPEN=false;GOTTAKE=true;
+    applyChop(false);
+    await freshAudio('CRT recording');
+    crtSingBack();
+  }catch(e){
+    console.error('[CRT] recording finalization failed:',e);
+    M.mode='rest';face='grumpy';react('grumpy',1800);bubble('TRY AGAIN!');drawStatic();
+  }
+}
+
 function stopRec(){FRESHOPEN=false;GOTTAKE=true;if(M.mode!=='rec'||!rec)return;M.mode='stopped';const t=now();LIVE.stopAt=t-LIVE.t0;LIVE.stretch0=t;LIVE.head0=LIVE.rb||L.LA;face='happy';react('eee',600);bubble('');SFX.pop();try{rec.stop()}catch(e){}
   // the light zips on to the end of the shelves, then the sound stretches to fill both rows (approved storyboard 9)
   const zip=Math.min(1.25,.7+(L.LEND-LIVE.head0)/2600);LIVE.zip=zip;LIVE.stretch=.7;PIANO.run(zip*.3,zip-.04);
