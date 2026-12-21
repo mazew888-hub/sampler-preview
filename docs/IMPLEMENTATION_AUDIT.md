@@ -828,3 +828,49 @@ The source therefore does **not** justify another speculative CSS patch or delet
 ### Next single action
 
 Obtain one screenshot or short screen recording of the exact moment the old screen appears, ideally showing the complete device display and the startup transition. Use it to identify the visual layer, then trace only that layer's owner and first paint. Until that evidence exists, do not change the TV hide rule, boot sequence, CRT root, service worker, or mode loops.
+
+
+---
+
+# Current Session Handoff — 2026-12-21 (lifecycle inventory and startup trace)
+
+## Single active objective
+
+Fix the old app screens showing through the CRT at startup and identify/remove or safely deactivate genuinely unused hidden elements and background activity. Preserve every active feature, shared service, script, state owner, render hook, timer, and dependency. No unrelated work until the user verifies this objective is resolved.
+
+## Repository state
+
+- Working branch: `cleanup/record-legacy-removal` in both repositories.
+- Latest documentation commits: `kids-sampler` `992a96e18f4683f581616a0e3a321583207df7c8`; `sampler-preview` `1c1ed084a09b2f17b01b4fd04df9b6a8124b5adf`.
+- The three canonical documents remain aligned across repositories; latest audit blob: `1c29420a77ac04ae020676d65eb31950f4e89b67`.
+- Relevant runtime source blobs remain identical in both repositories: `index.html` `6ae8e3f23190607e7f1b77c3e058fd320d16b40f`, `crt.js` `139dfec685da4429bb9236fec8ba1698b85fe0b0`, `boot.js` `378c101e52c31f04e3ac88f3cc268c8d752f9bc1`.
+- No runtime source was changed, deployed, or merged. `main` and `release` remain out of scope.
+
+## Completed investigation
+
+- Read the required canonical records and latest prior handoff; confirmed the single objective and scope lock.
+- Built a lifecycle inventory of persistent RAF loops and recurring timers in `index.html`, `crt.js`, `boot.js`, and the directly relevant `crt-lib.js` warm-up.
+- Compared the main persistent loops and the TV hide rule with checkpoint `c3ba76201c0802f1e575c9880c78abacb37f0f7e`. The major mode loops and original `html.tv #fit` hide rule predate the Record-screen removal.
+- Traced the original hide-rule commit `d5efc431692b1b204dca49dc72e4c171371b457a` and the boot handoff gate `630ed4a836abbe25af0e222c6d5a64765def77c9`.
+- Identified inactive-mode RAF loops as safe-gating candidates, not deletion candidates. The audio-clock visual queue, DJ deck reset branch, CRT animation, boot animation, CRT face warm-up, Library sprite warm-up, audio health monitors, and hitch recorder have identifiable consumers and must be preserved unless further evidence proves otherwise.
+- Confirmed the hitch recorder is consumed by the CRT hitch-log feature; it is not dead code.
+- Traced the current startup visibility and stacking rules. Source intends to hide `#fit` before body parsing, show an opaque CRT root above the app, and keep the boot overlay above both. No normal startup path exposing the old app was found in static source.
+
+## Evidence status
+
+**User-confirmed:** old screens show through the CRT at startup; unnecessary hidden/background activity is also a concern; preserve active application infrastructure.
+
+**Source-discovered:** CSS and class transitions intended to hide `#fit`; old Record UI removal is a separate change; several legitimate mode loops continue requesting frames while inactive; a few are safe-gating candidates; the diagnostic recorder has a live hitch-log consumer.
+
+**Unknown:** which exact visual layer/content the user sees; whether the visible material is `#fit`, an old CRT composition, the old cream splash, or another layer; whether the device/browser's runtime class and stacking state match source; which inactive-mode loops should be gated after their resume/exit paths are fully traced.
+
+## Next single action
+
+Obtain a screenshot or short screen recording of the exact moment the old screen appears, ideally showing the full display and startup transition. Identify the actual visible layer first, then trace its owner and first paint. Do not make a speculative CSS/boot/service-worker change or alter any loop until that evidence identifies a concrete target.
+
+## Do not repeat or change
+
+- Do not remove hidden screens, mode implementations, shared scripts, the hitch recorder, audio services, or timers solely because they are hidden or run continuously.
+- Do not revisit Buddy visibility, save/Continue/Gallery, audio/presentation polish, unrelated mode issues, or broad refactoring.
+- Do not edit runtime code, deploy, merge, or touch protected branches without explicit authorization.
+- Do not claim the objective is solved until the user verifies both visual bleed and safe cleanup in the preview/device.
