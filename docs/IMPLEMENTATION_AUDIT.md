@@ -446,3 +446,18 @@ This explains how the CRT can remain visually idle with no permission prompt or 
 **Maintainability action:** Add source comments and a focused Buddy-flow note documenting the lifecycle, the visibility gate, the direct-reveal fallback, and the distinction between intended animated arrival and fallback reveal. Comments are explanatory only; no runtime behavior is changed in this documentation pass.
 
 **Status:** Buddy visibility has improved; animated arrival remains unresolved. No new user test is requested until a meaningful diagnostic/code change is deployed. Keep source and preview synchronized on `cleanup/record-legacy-removal`; do not touch `main` or `release`.
+
+
+## 26. Buddy images absent while audio and click VFX remain active (2026-12-21)
+
+**Observed (user/device):** On the latest test, no Buddies render. Tapping either the rainbow audio or the expected Buddy positions still produces a small VFX effect at the corresponding position and plays the audio. This differs from the previous test, where Buddies eventually appeared but did not travel into place.
+
+**Discovered (source):** The seated Buddy image path is separate from the click/VFX/audio path. `drawBuddies()` first applies `budsHidden()`, then populates `BUD.list` for eligible pads and calls `animBuddies()`. That function places each Buddy with `imgAt()`. Buddy sprite creation uses `sprite()`, which returns `null` while an image is pending and also clears its pending marker on image load error. `imgAt()` hides the image element when no sprite is available. The current diagnostic's `visible` value is only `BUD.list.length`; it does not prove that an image loaded or that the corresponding DOM image is displayed. `POOF.buds[i]` is also an explicit per-Buddy hide gate. The VFX effects are drawn through the independent `fx` layer.
+
+**Interpretation:** Audio playback and tap VFX working show that the sound and interaction paths are alive. They do not establish that the Buddy sprite image has loaded or that the seated Buddy image element is visible.
+
+**Hypotheses (unconfirmed):** The current blank state could be caused by a global visibility gate (`FRESHOPEN` / mode), per-Buddy poof state, empty render-list membership, sprite generation/load failure, or image-element placement/visibility. Do not select one without the expanded diagnostic.
+
+**Next diagnostic:** For each Buddy, record: `budsHidden()` result and reason; `arrived[i]`; `POOF.buds[i]`; render-list membership; sprite key and whether it is cached, pending, loaded, or errored; and the corresponding image element's `display`, `src`, and geometry/transform state. Keep the existing audio/VFX evidence separate. Update the technical flow note and decision log when the cause is established. No device retest until a diagnostic change is committed to both branches and preview deployment succeeds.
+
+**Status:** Regression observed; audio and click VFX still work; Buddy image rendering unresolved. No runtime fix has been made for this new observation.
