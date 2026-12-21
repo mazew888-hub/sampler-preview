@@ -103,3 +103,12 @@ Code inspection identified a direct-reveal fallback in `ride(i, run)`: when the 
 Next investigation: record the fallback reason per Buddy and trace the scheduled `ride()` call, its source segment geometry, and the animation effect lifecycle. Do not change the intended motion or simply force an animation until the cause is established. The next device test should follow a meaningful code/diagnostic change and report the full diagnostic result.
 
 Maintain a chronological progress record for every material user-observed improvement, code finding, diagnostic change, deployment, and regression. Keep `kids-sampler` and `sampler-preview` synchronized on `cleanup/record-legacy-removal`; keep `main` and `release` untouched.
+
+
+## 2026-12-21 — Buddy rendering regression: audio and click VFX work, Buddy images absent
+
+The user retested and now reports a regression from the immediately preceding test: no Buddies are visible. Tapping the rainbow audio or the positions where Buddies should appear still triggers a small VFX effect at the expected position and plays the associated audio. This confirms that the relevant interaction/audio path remains active; it does not establish that the Buddy sprites or seated image layer are rendering.
+
+Source inspection shows the seated Buddy path has multiple independent stages: `budsHidden()` gates the whole layer; `drawBuddies()` builds `BUD.list` and requests Buddy sprites; `animBuddies()` places each sprite through `imgAt()`; and the sprite helper can return `null` while an image is pending or after a load error. The current diagnostic reports list counts but not sprite load success or actual image-element visibility. The temporary VFX layer is separate, so working click VFX does not prove the Buddy image path works.
+
+This is now the active regression and supersedes the previous assumption that Buddies merely arrive late. No root cause is confirmed. The next diagnostic must report, per Buddy, the visibility-gate result, render-list membership, sprite cache/pending/error/load state, and image element display/src state. Also capture `FRESHOPEN` and `POOF.buds` state. Do not ask the user to retest until this diagnostic change is committed to both repos and the preview deployment succeeds.
