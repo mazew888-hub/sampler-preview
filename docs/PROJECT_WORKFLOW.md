@@ -155,3 +155,20 @@ Maintain a clearly titled **Current Session Handoff** section at the end of `doc
 - The next single concrete action, plus what must not be repeated or changed.
 
 Keep the handoff concise enough to resume from, but specific enough that the user does not have to reconstruct progress. Update both repositories for shared work. Do not change the decision log unless a product/scope decision is confirmed or corrected.
+
+
+## 11. Single-objective execution lock
+
+Once the user confirms the active objective, it remains the only workstream until the user confirms it is resolved. Do not reopen other product gaps, polish items, diagnostics, or unrelated defects merely because they appear in the audit or are discovered during inspection.
+
+For the currently confirmed cleanup objective:
+
+- **Primary outcome:** stop the old app screens from showing through the CRT at startup and stop genuinely unused/obsolete elements or processes from continuing to run behind the visible CRT.
+- **Preserve:** every script, function, state owner, audio service, render hook, timer, and other dependency that the current visible application needs. A hidden element is not automatically unused; a continuously running loop is not automatically safe to delete.
+- **Cleanup target:** prove which elements and activity are genuinely obsolete or unnecessary, then remove or deactivate only those, with their dependencies understood.
+- **Do not substitute:** removing the retired Record UI, fixing a later Buddy symptom, changing save/Continue/Gallery behavior, or improving unrelated modes does not satisfy this objective.
+- **Classify discoveries:** each finding must be tied to the objective or explicitly left out of scope. If an unrelated issue is discovered, record it without acting on it.
+- **No regression cascade:** if a proposed cleanup breaks active functionality or creates several new symptoms, stop and reassess/revert the initiating change. Do not patch around the damage.
+- **Completion gate:** do not move to another problem until the user confirms both the visual bleed and the unnecessary hidden/background activity have been addressed without breaking the current application.
+
+The assistant is responsible for holding this scope throughout an active session. The user should not need to restate it turn by turn. At each material milestone, update the Current Session Handoff in the implementation audit with evidence, status, and the next single action. At the start of a new session, reread all three canonical documents in both repositories before continuing.
