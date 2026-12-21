@@ -98,3 +98,21 @@ The initial removal went too far: the application failed to load. The subsequent
 > A
 
 **Recorded understanding:** The earlier investigation had identified specific legacy elements beyond the Record visuals. Their exact identities and the evidence behind each finding must be recovered from the distributed records before deciding what belongs in the cleanup. Do not infer or invent the list.
+
+
+## Recovered pre-removal source evidence — 2026-12-21
+
+Inspected the pre-removal checkpoint `c3ba76201c0802f1e575c9880c78abacb37f0f7e`, especially `index.html`.
+
+**Direct source evidence:** At the top of `index.html`, the code comment says: “while the TV is on, the old screens underneath are hidden and their animations paused (they were still drawing every frame under the TV, and showed through at startup)”. The corresponding CSS hides `#fit` with `visibility:hidden` while `html.tv` is active and pauses CSS animations beneath it. This documents a known issue broader than the standalone Record screen: the underlying screen layer continued drawing while the CRT was displayed, and could show through during startup.
+
+**Screen layer present at that checkpoint:** `#fit` contains the app's screen sections `s-record`, `s-beats`, `s-tunes`, `s-drums`, `s-piano`, `s-voices`, `s-copy`, `s-paint`, `s-song`, and `s-dj`. These are the then-existing mode/panel screens. Their presence does **not** establish that every screen was obsolete or safe to delete; they are a layer being hidden under the CRT, and their runtime draw/update loops need to be distinguished from CSS visibility and actual feature ownership.
+
+**Separate startup visual:** The same checkpoint contains a cream-colored `#splash` overlay with `#splashimg` and `#splashname`, animated and removed after a timeout. A later source comment (in the history after this checkpoint) explicitly says the old cream “Echo Pop” splash was deleted because “it flashed before the CRT start screen.” This is a separately identified startup visual, not the underlying mode-screen layer.
+
+**Important distinction:** The old splash, the hidden underlying screen layer, and the retired standalone Record UI are three separate things. The original investigation must establish which were intended for removal, which needed lifecycle/rendering changes, and which remained active product screens. Do not conflate “hidden” with “unused,” or “still drawing” with “safe to delete.” The current evidence establishes the old screens were still drawing under the TV; it does not by itself prove that all those screens were unused.
+
+**Evidence references:**
+- Pre-removal checkpoint: `c3ba76201c0802f1e575c9880c78abacb37f0f7e`, `index.html` lines 16 and 53–55; startup removal code near lines 1949 onward.
+- Original standalone Record UI removal: `ca5f783ca10551712315141306f34e295a2021bc`.
+- Existing branch audit: `docs/IMPLEMENTATION_AUDIT.md`, section 8 and the later history/ownership entries.
