@@ -1,3 +1,26 @@
+# Core Working Principle — Reconsider the Change Before Repairing Its Fallout
+
+When a change causes broad regressions, do not automatically treat each symptom as a separate defect to patch. A growing chain of fixes is evidence that the original change, its scope, or its assumptions may be wrong.
+
+**Stop and reconsider the initiating change before adding more repairs.** Use the saved known-good baseline as the comparison point. Reconstruct the original intent, identify the first change after the baseline, and compare its actual scope and dependencies with the intended outcome. Separate the essential goal from behaviors that were bundled into the implementation. If the approach is unsound, return to the baseline (or a clean branch from it) and design a smaller, different change.
+
+Working rules:
+
+1. **Protect the baseline.** Treat the saved live version as the known-good reference. Never overwrite it or use it as an experimental workspace.
+2. **Find the first divergence.** Trace the actual commit history from the baseline forward. Do not assume the latest visible symptom or a later patch is the root cause.
+3. **Question the design, not just the symptoms.** Ask whether the initiating edit was too broad, coupled unrelated behaviors, changed ownership/lifecycle assumptions, or relied on an unsafe premise.
+4. **Do not accumulate compensating patches.** Pause runtime fixes while the original change is under review. A patch is justified only when evidence shows it addresses an independent defect or is part of a deliberately redesigned solution.
+5. **Preserve the goal; be willing to replace the implementation.** Define the smallest behavior change that achieves the original intent with the fewest dependencies and side effects.
+6. **Validate in stages.** Make one coherent, isolated change; review its diff; run focused checks; deploy to preview; then test on the target device. Do not stack another change on an unverified one.
+7. **Keep evidence explicit.** Label findings as user-observed, source-discovered, hypothesis, implemented, deployed, or device-verified. Never promote a hypothesis to a root cause without evidence.
+8. **Record the reasoning as we go.** Update this audit and the decision log at each meaningful milestone, including rejected approaches and why they were rejected.
+
+**Decision test:** If returning to a working state requires a growing number of repairs, stop. Revisit the earliest relevant change and redesign it instead of digging deeper into the consequences.
+
+This principle governs cleanup and regression work on cleanup/record-legacy-removal. Keep the known-good baseline and main/release untouched.
+
+---
+
 # Echo Pop — Initial Implementation Audit
 
 **Audit date:** 2026-12-20  
