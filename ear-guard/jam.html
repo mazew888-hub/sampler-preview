@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jam table prototype</title>
+<style>
+@font-face{font-family:SP;src:url(fonts/league-spartan-900.woff2) format('woff2')}
+html,body{margin:0;height:100%;background:#1A1714;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#mode{position:fixed;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:5}
+#mode button{font:800 11px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#F6D3A1;background:#1E1D20;border:2px solid #F6D3A1;border-radius:4px;padding:7px 12px;transform:skewX(-12deg);opacity:.45;white-space:nowrap;text-shadow:0 0 6px rgba(246,211,161,.6)}
+#mode button.on{opacity:1;box-shadow:0 0 14px rgba(246,211,161,.55),inset 0 0 8px rgba(246,211,161,.25)}
+</style></head><body>
+<canvas id="c"></canvas><div class="scan"></div><div class="vig"></div>
+<div id="mode" style="display:none"><button data-c="player">Player colour</button><button data-c="buddy" class="on">Buddy colour</button><button data-g="scope" class="on">Grid</button><button data-m="restart">Restart</button></div>
+<script src="ear-guard.js"></script>
+<script>
+// Jam table prototype v3 (user 21:36): the double-sided circular equalizer, played in ROUNDS.
+// (21:44) One turn each: kid A inside, kid B outside, practice lap first, then the ring is done and plays back.
+// Round 2: kid B starts (inside), kid A adds the outside. Round 3: the FINALE, both at once (A inside, B outside).
+// Each turn = two loops of the ring (2 x 4 s). When a round closes, its ring is finished and moves aside.
+// After three rounds the three rings play back in a row as their song.
+const cv=document.getElementById('c'),g=cv.getContext('2d');let W,H,DPR;
+function fit(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0)}fit();addEventListener('resize',fit);
+const BUD=['#8B7FE8','#2FB6A8','#F07B4F','#E8679A'],P=['#5DA9E9','#F2B233'];
+const NOTE=[261.6,329.6,392,523.3],LOOP=4000,SLOTS=48,TURN=3*LOOP;   // 1 practice lap + 2 recording loops
+let col='buddy',scopeOn=true,trailFeed=null;
+const trailCv=document.createElement('canvas');let tW=0,tH=0;
+function ringEnergy(bars,t){let e=.15;for(const q of bars){e+=Math.exp(-Math.max(0,t-q.hit)/350)*.35}return Math.min(1.4,e)}
+function trails(t,R,on,ph,bars){if(tW!==W||tH!==H){tW=W;tH=H;trailCv.width=W*DPR;trailCv.height=H*DPR}
+  const q=trailCv.getContext('2d');q.setTransform(1,0,0,1,0,0);const cw=trailCv.width,ch=trailCv.height;
+  // last frames drift outward AND inward and fade: the lines blur out and pull away from the ring
+  q.globalCompositeOperation='source-over';q.globalAlpha=1;const tmp=trailCv;
+  q.save();q.globalCompositeOperation='copy';q.globalAlpha=.86;q.translate(cw/2,ch/2);q.scale(1.016,1.016);q.translate(-cw/2,-ch/2);q.drawImage(tmp,0,0);q.restore();
+  q.save();q.globalCompositeOperation='lighter';q.globalAlpha=.32;q.translate(cw/2,ch/2);q.scale(.982,.982);q.translate(-cw/2,-ch/2);q.drawImage(tmp,0,0);q.restore();
+  q.setTransform(DPR,0,0,DPR,0,0);q.globalAlpha=1;q.globalCompositeOperation='lighter';
+  if(on){const cx=W/2,cy=H/2,en=ringEnergy(bars,t),a0=ph*2*Math.PI-Math.PI/2;
+    // the burning light: a bright white head with a hot tail along the ring
+    for(let j=0;j<26;j++){const a=a0-j*.028,r=R+(3+14*en)*(Math.sin((a+Math.PI/2)*6+t/260)*.6+Math.sin((a+Math.PI/2)*11-t/190)*.4),x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r,f=1-j/26;
+      const gr=q.createRadialGradient(x,y,0,x,y,4+18*f);gr.addColorStop(0,'rgba(255,255,255,'+(.95*f)+')');gr.addColorStop(.4,'rgba(255,236,200,'+(.5*f)+')');gr.addColorStop(1,'rgba(255,200,150,0)');q.fillStyle=gr;q.fillRect(x-24,y-24,48,48)}}
+  g.save();g.globalCompositeOperation='lighter';g.drawImage(trailCv,0,0,W,H);g.restore()}
+const BIMG=["<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-100 -100 200 200\" width=\"200\" height=\"200\" overflow=\"visible\"><g fill=\"#1E1D20\" stroke=\"#8B7FE8\" stroke-width=\"13\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g fill=\"#8B7FE8\" fill-opacity=\".32\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g transform=\"translate(0 -6) scale(1.12)\"><path d=\"M-46 8 q14-18 28 0\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 8 q14-18 28 0\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-16 28 h32 q0 20 -16 20 q-16 0 -16 -20z\" fill=\"#F6D3A1\"/><path d=\"M-8 41 q8-6 16 0 q-8 7 -16 0z\" fill=\"#1E1D20\"/></g></svg>", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-100 -100 200 200\" width=\"200\" height=\"200\" overflow=\"visible\"><g fill=\"#1E1D20\" stroke=\"#2FB6A8\" stroke-width=\"13\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g fill=\"#2FB6A8\" fill-opacity=\".32\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g transform=\"translate(0 -6) scale(1.12)\"><ellipse cx=\"-32\" cy=\"4\" rx=\"12\" ry=\"15\" fill=\"#F6D3A1\"/><ellipse cx=\"32\" cy=\"4\" rx=\"12\" ry=\"15\" fill=\"#F6D3A1\"/><path d=\"M-10 32 q10 9 20 0\" stroke=\"#F6D3A1\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></g></svg>", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-100 -100 200 200\" width=\"200\" height=\"200\" overflow=\"visible\"><g fill=\"#1E1D20\" stroke=\"#F07B4F\" stroke-width=\"13\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g fill=\"#F07B4F\" fill-opacity=\".32\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g transform=\"translate(0 -6) scale(1.12)\"><ellipse cx=\"-32\" cy=\"4\" rx=\"12\" ry=\"15\" fill=\"#F6D3A1\"/><path d=\"M44 -6 l-22 12 l22 12\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-14 30 q14 10 28 0\" stroke=\"#F6D3A1\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-6 35 v6 q0 9 6 9 q6 0 6 -9 v-6z\" fill=\"#F6D3A1\"/><path d=\"M0 39 v6\" stroke=\"#1E1D20\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></g></svg>", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-100 -100 200 200\" width=\"200\" height=\"200\" overflow=\"visible\"><g fill=\"#1E1D20\" stroke=\"#E8679A\" stroke-width=\"13\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g fill=\"#E8679A\" fill-opacity=\".32\"><rect x=\"-80\" y=\"-80\" width=\"160\" height=\"160\" rx=\"44\"/></g><g transform=\"translate(0 -6) scale(1.12)\"><ellipse cx=\"-26\" cy=\"-6\" rx=\"11\" ry=\"14\" fill=\"#F6D3A1\"/><ellipse cx=\"38\" cy=\"-6\" rx=\"11\" ry=\"14\" fill=\"#F6D3A1\"/><ellipse cx=\"0\" cy=\"36\" rx=\"7\" ry=\"8\" fill=\"#F6D3A1\"/></g></svg>"].map(s=>{const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);return im});
+// stand-ins for the kids' recordings: each buddy's sound has its own LENGTH and LOUDNESS SHAPE (in the app: the real recording's envelope)
+const DUR=[1.1,.7,.45,.9];
+const ENV=[0,1,2,3].map(i=>{const n=28,a=[];for(let k=0;k<n;k++){const x=k/(n-1);let v;
+  if(i===0)v=Math.abs(Math.sin(x*Math.PI*3.2))*(1-x*.5);            // 'yap yap yap'
+  else if(i===1)v=Math.sin(x*Math.PI)**.7;                           // one long 'ooooh'
+  else if(i===2)v=Math.exp(-x*5);                                    // a sharp clap
+  else v=(x<.45?Math.sin(x/.45*Math.PI):.7*Math.sin((x-.45)/.55*Math.PI));  // 'hel-lo'
+  a.push(Math.max(.04,v))}return a});
+let ac=null;function A(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)()}if(ac.state==='suspended')ac.resume();return ac}
+function pluck(i,vol=1,oct=1){if(!ac)return;const a=ac,t=a.currentTime,o=a.createOscillator(),o2=a.createOscillator(),gn=a.createGain(),f=a.createBiquadFilter();
+  o.type='triangle';o2.type='square';o.frequency.value=NOTE[i]*oct;o2.frequency.value=NOTE[i]*2*oct;f.type='lowpass';f.frequency.setValueAtTime(3000,t);f.frequency.exponentialRampToValueAtTime(500,t+.4);
+  const g2=a.createGain();g2.gain.value=.1;o2.connect(g2);g2.connect(f);o.connect(f);f.connect(gn);gn.connect(earOut(a));
+  gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(.28*vol,t+.008);gn.gain.exponentialRampToValueAtTime(.001,t+DUR[i]);o.start(t);o2.start(t);o.stop(t+DUR[i]+.05);o2.stop(t+DUR[i]+.05)}
+function tick(v){if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),gn=ac.createGain();o.frequency.value=1600;o.connect(gn);gn.connect(earOut(ac));gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+.04);o.start(t);o.stop(t+.05)}
+// ---- game state (user 21:44): ONE TURN EACH. Kid A makes the inside, kid B the outside, and the ring is done.
+// Each turn: a PRACTICE LAP first (taps play, nothing is written), then 3-2-1, then two loops that record.
+let S;function reset(){S={st:'ready',turn:0,t0:0,bars:[],done:[],songT:0,closeT:0,turnT:0}}reset();
+const TURNS=[{p:0,side:'in'},{p:1,side:'out'}];
+function activeRoles(){return (S.st==='play')?[TURNS[S.turn]]:[]}
+function roleOf(p){return activeRoles().find(x=>x.p===p)}
+function now(){return performance.now()}
+function phase(t){return ((t-S.t0)%LOOP)/LOOP}
+function practising(t){return S.st==='play'&&t-S.turnT<LOOP}
+function start(t){A();S.st='play';S.turn=0;S.t0=t;S.turnT=t;S.bars=[]}
+function nextTurn(t){if(S.turn+1<TURNS.length){S.turn++;S.turnT=t;return}S.st='close';S.closeT=t}
+// ---- layout
+function layout(){const s=Math.min(W/4.6,H/8.6,120),gap=s*.18,tot=4*s+3*gap,x0=(W-tot)/2,pad=Math.max(16,H*.03);
+  const r=[];for(let p=0;p<2;p++)for(let i=0;i<4;i++){const x=x0+i*(s+gap);const y=p===0?H-pad-s:pad;r.push({p,i,x,y,s})}return r}
+let pressed={};
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function drawBuddy(b,t,live){const k=pressed[b.p+'_'+b.i]?Math.max(0,1-(t-pressed[b.p+'_'+b.i])/250):0;   // the app's real buddies
+  g.save();g.globalAlpha=live?1:.3;g.translate(b.x+b.s/2,b.y+b.s/2);if(b.p===1)g.rotate(Math.PI);g.scale(1+k*.08,1-k*.14);
+  g.shadowColor=BUD[b.i];g.shadowBlur=live?16+k*34:0;const im=BIMG[b.i];if(im.complete)g.drawImage(im,-b.s/2,-b.s/2,b.s,b.s);g.restore()}
+function drawFrames(L,t){for(const p of [0,1]){const bs=L.filter(b=>b.p===p);const x=bs[0].x-14,y=bs[0].y-14,w=bs[3].x+bs[3].s-bs[0].x+28,h=bs[0].s+28;
+  const role=roleOf(p),on=!!role||S.st==='ready';g.save();g.globalAlpha=on?1:.3;g.shadowColor=P[p];g.shadowBlur=on?16:0;g.strokeStyle=P[p];g.lineWidth=on?3:2;rr(x,y,w,h,14);g.stroke();
+  // the turn's countdown fills along this kid's frame
+  if(role){const f=Math.max(0,Math.min(1,(t-S.turnT-LOOP)/(TURN-LOOP)));g.lineWidth=6;g.beginPath();const yy=p===0?y+h+8:y-8;const xa=p===0?x:x+w,xb=p===0?x+w*f:x+w-w*f;g.moveTo(xa,yy);g.lineTo(xb,yy);g.stroke()}
+  g.restore()}}
+// ---- the ring
+function drawRing(cx,cy,R,bars,t,ph,showHead,scale=1,alpha=1){
+  g.save();g.translate(cx,cy);g.globalAlpha=alpha;
+  // THE RING (user 21:54): ONE COLOUR all the way round, with the DRAW line's treatment (approved 11:56): the light that
+  // traces it leaves the line WHITE-HOT, cooling back to the ring colour, with a wide phosphor bloom and 7 colour-shifting
+  // echo copies fanning out behind it, tapering back into the line over a long stretch. The ring undulates with energy.
+  const RC=[86,168,255],en=ringEnergy(bars,t),N=240;   // Jam blue (user 21:56: lilac clashed with the green grid)
+  R=R*(1+.07*en);   // breathes in and out as one with the energy; the traces ride on R so they stretch, never collide
+  const rad=a=>R;
+  const P_=a=>{const r=rad(a);return [Math.cos(a-Math.PI/2)*r,Math.sin(a-Math.PI/2)*r]};
+  // the base ring
+  // brighter (user 22:13: 'I have to squint'): a wide soft glow pass, then a bright core
+  g.lineCap='round';for(const [lw,al,bl] of [[9,.35,26],[3.6,1,18]]){g.strokeStyle=al<1?`rgba(${RC},${al})`:`rgb(${RC.map(v=>Math.round(v+(255-v)*.35))})`;g.shadowColor=`rgb(${RC})`;g.shadowBlur=bl*scale;g.lineWidth=lw*scale;g.beginPath();
+  for(let k=0;k<=N;k++){const [x,y]=P_(k/N*2*Math.PI);k?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+  if(showHead){const head=ph*2*Math.PI,LEN=2.6;   // ~110 degrees of glowing wake behind the light
+    // wide phosphor bloom behind the tip
+    g.shadowBlur=0;for(let k=0;k<40;k++){const s=k/40,a=head-s*LEN*.6,[x,y]=P_(a),r=(44-28*s)*scale;
+      const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(${RC},${.32*(1-s)})`);gr.addColorStop(1,`rgba(${RC},0)`);g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}
+    // 7 colour-shifting echoes fanning OUT from the line behind the tip, tapering back into it
+    const ECH=[[255,120,200],[230,120,255],[170,130,255],[120,160,255],[110,210,255],[140,255,230],[255,200,150]];
+    for(let e=0;e<7;e++){const dir=e%2?-1:1,ei=Math.floor(e/2)+1;g.strokeStyle=`rgba(${ECH[e]},0.9)`;g.lineWidth=2.2*scale;g.beginPath();
+      for(let k=0;k<=60;k++){const s=k/60,a=head-s*LEN,off=dir*ei*5*scale*Math.sin(Math.min(1,s*3)*Math.PI/2)*(1-s)**1.3,r=rad(a)+off;
+        const x=Math.cos(a-Math.PI/2)*r,y=Math.sin(a-Math.PI/2)*r;k?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+    // the fresh line: white-hot at the tip, cooling to the ring colour
+    for(let k=0;k<50;k++){const s0=k/50,s1=(k+1)/50,[x0,y0]=P_(head-s0*LEN*.7),[x1,y1]=P_(head-s1*LEN*.7),c=1-s0;
+      g.strokeStyle=`rgb(${RC.map(v=>Math.round(v+(255-v)*c**1.5))})`;g.shadowColor='#fff';g.shadowBlur=(4+14*c)*scale;g.lineWidth=(2.6+4.5*c)*scale;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}
+    // the light itself: a glowing square node (the Draw pen tip)
+    const [hx,hy]=P_(head);g.shadowColor='#fff';g.shadowBlur=26*scale;g.fillStyle='#fff';const sq=11*scale;g.fillRect(hx-sq/2,hy-sq/2,sq,sq);g.fillRect(hx-sq/2,hy-sq/2,sq,sq);g.shadowBlur=0}
+  g.globalCompositeOperation='lighter';
+  // ONE CONTINUOUS WAVEFORM per side (user 22:03): every sound adds into a shared height line around the ring,
+  // so the shapes join up into one smooth outline instead of separate chunks of bars.
+  // LED-BLOCK BARS (refs viz-32/33, user 22:06): 120 evenly spaced radiating bars, each a stack of glowing blocks whose colour
+  // fades from the ring blue at the base out to the buddy colour at the tip; buddy colours BLEND like a spectrum (viz-35).
+  g.globalCompositeOperation='lighter';g.shadowBlur=0;   // no shadow on the hundreds of blocks: it cost the frame rate
+  for(const side of ['out','in']){const W_=waveData(bars,side,t),room=side==='out'?R*.4:R*.28,base=side==='out'?R+7*scale:R-7*scale;
+    const NL=120,seg=Math.max(4,6*scale),gap=Math.max(1.5,2.2*scale),bw=Math.max(2.4,3.4*scale);g.lineWidth=bw;g.lineCap='butt';
+    for(let L=0;L<NL;L++){const n=Math.round(L*WN/NL)%WN,h=room*(1-Math.exp(-2.2*W_.sm[n]))/(1-Math.exp(-2.2)),a=n/WN*2*Math.PI-Math.PI/2,c=Math.cos(a),s=Math.sin(a),tip=[W_.cr[n],W_.cg[n],W_.cb[n]];
+      let push=0;if(showHead){const head=ph*2*Math.PI,ang=(n/WN*2*Math.PI),bh=((head-ang)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);if(bh<1.6)push=(1-Math.exp(-bh*14))*Math.exp(-bh/.35)*0}   // push removed (user 22:23: bowing out at the head read as a deep-sea creature)
+      const nb=Math.max(1,Math.round(h/(seg+gap)));
+      /* (user 23:4x) grey haze behind the bars removed: bars glow straight off the dark */
+      for(let k=0;k<nb;k++){const f=nb>1?k/(nb-1):1,r0=k*(seg+gap)+push*(.3+.7*f),r1=r0+seg,cl=RC.map((v,m)=>Math.round(v+(tip[m]-v)*Math.min(1,f*1.2)));
+        const bc=cl.map(v=>Math.round(v+(255-v)*.22)),al=h<2?.5:1;g.strokeStyle=`rgba(${bc},${al})`;
+        const A0=side==='out'?base+r0:base-r0,A1=side==='out'?base+r1:base-r1;g.lineCap=k===nb-1?'round':'butt';g.beginPath();g.moveTo(c*A0,s*A0);g.lineTo(c*A1,s*A1);g.stroke()}}}
+  g.globalCompositeOperation='source-over';
+  g.restore()}
+// facing text: one copy for each kid
+function say(txt,y,colr,big){   // text sits right by each kid's buddies, facing them, in Record's chunky type
+  const L=layout(),rowA=L[0].y-44,rowB=L[4].y+L[4].s+44,sz=big?30:22,t=now(),bob=Math.sin(t/180)*2;
+  for(const [py,rot,pp] of [[rowA,0,L[0].p],[rowB,Math.PI,L[4].p]]){let txt_=txt,col_=colr;
+    // the waiting kid is told to WATCH (user 22:20), not GO
+    if(S.st==='play'&&TURNS[S.turn].p!==pp){txt_='WATCH!';col_='#9FB3C8'}
+    g.save();g.translate(W/2,py+(rot?-bob:bob));g.rotate(rot);
+    {let fs=Math.round(sz*.8);g.font=fs+'px EPPixel, monospace';const mw=g.measureText(txt_).width;if(mw>W*.84){fs=Math.floor(fs*W*.84/mw);g.font=fs+'px EPPixel, monospace'}}/* pixel font is wider: fit to the screen */g.textAlign='center';g.textBaseline='middle';g.fillStyle=col_||'#F6D3A1';
+    g.shadowColor=g.fillStyle;g.shadowBlur=16;g.fillText(txt_,0,0);g.shadowBlur=0;g.fillStyle='rgba(255,255,255,.85)';g.fillText(txt_,0,-1);g.restore()}}
+let lastSlot=-1;
+function loopPlay(t,bars){const s=Math.floor(phase(t)*SLOTS);if(s===lastSlot)return;lastSlot=s;if(s%12===0&&S.st==='play')tick(S.bars.length?.02:.06);
+  for(const q of bars)if(q.slot===s&&t-q.hit>LOOP*.5){pluck(q.i,.7,q.side==='in'?1:2);q.hit=t}}
+// THE GRID IS LIT BY THE RING (user 21:47-48): the grid is drawn once as plain lines; each frame a LIGHT layer is painted
+// (a glow from the ring, plus a pulse of light in the buddy's colour from every sound as it plays) and the grid only
+// shows where that light falls, so it's bright round the ring and tapers away to the edges.
+const gridCv=document.createElement('canvas'),lightCv=document.createElement('canvas');let gW=0,gH=0;
+function buildGrid(){gW=W;gH=H;for(const c of [gridCv,lightCv]){c.width=W*DPR;c.height=H*DPR;c.getContext('2d').setTransform(DPR,0,0,DPR,0,0)}
+  const q=gridCv.getContext('2d'),cx=W/2,cy=H/2,step=Math.max(34,Math.min(W,H)/14);q.clearRect(0,0,W,H);
+  q.strokeStyle='rgba(255,255,255,.55)';q.lineWidth=1.2;q.beginPath();
+  const ox=(cx+step/2)%step,oy=(cy+step/2)%step;   // offset half a cell: no line runs through the dead centre
+  for(let x=ox;x<W;x+=step){q.moveTo(x,0);q.lineTo(x,H)}for(let y=oy;y<H;y+=step){q.moveTo(0,y);q.lineTo(W,y)}q.stroke();
+  q.fillStyle='rgba(255,255,255,.6)';for(let x=ox;x<W;x+=step)for(let y=oy;y<H;y+=step){q.fillRect(x+step/2-1,y-1,2,2);q.fillRect(x-1,y+step/2-1,2,2)}
+}   // no crosshair: it read as a gunsight (user 21:50)
+
+// ---- shared waveform data: every sound adds into one height line per side; colours blend by loudness (spectrum style)
+const WN=360,WCACHE={},RC=[86,168,255];   // Jam blue
+function waveData(bars,side,t){const key=side+Math.round(t/16)+bars.length;if(WCACHE[side]&&WCACHE[side].key===key)return WCACHE[side];
+  const hgt=new Float32Array(WN),wr=new Float32Array(WN),wg=new Float32Array(WN),wb=new Float32Array(WN),ws=new Float32Array(WN);
+  for(const q of bars){if(q.side!==side)continue;const kick=Math.exp(-Math.max(0,t-q.hit)/220),env=ENV[q.i],span=DUR[q.i]*1000/LOOP*WN,s0=q.slot/SLOTS*WN,n0=parseInt(BUD[q.i].slice(1),16),C=[n0>>16,(n0>>8)&255,n0&255];
+    for(let k=0;k<span;k++){const e=env[Math.min(env.length-1,Math.floor(k/span*env.length))]*(.8+.35*kick),n=Math.floor(s0+k)%WN;hgt[n]=1-(1-hgt[n])*(1-e);const w=e*e+1e-4;wr[n]+=C[0]*w;wg[n]+=C[1]*w;wb[n]+=C[2]*w;ws[n]+=w}}
+  const sm=new Float32Array(WN),cr=new Float32Array(WN),cg=new Float32Array(WN),cb=new Float32Array(WN);
+  for(let n=0;n<WN;n++){let a=0,w=0,r=0,gg=0,bb=0,cw=0;for(let d=-14;d<=14;d++){const m=(n+d+WN)%WN,k=Math.exp(-d*d/(d*d<40?14:60));if(d*d<40){a+=hgt[m]*k;w+=k}
+      if(ws[m]>0){const kk=Math.exp(-d*d/60)*ws[m];r+=wr[m]/ws[m]*kk;gg+=wg[m]/ws[m]*kk;bb+=wb[m]/ws[m]*kk;cw+=kk}}
+    sm[n]=a/w;if(cw>0){cr[n]=r/cw;cg[n]=gg/cw;cb[n]=bb/cw}else{cr[n]=86;cg[n]=168;cb[n]=255}}
+  return WCACHE[side]={key,sm,cr,cg,cb}}
+// ---- THE STRIP (user 22:08): a straight copy of your side's waveform right in front of your buddies. It fills left to right
+// as your turn runs, so you can see the end coming. Your wave is bright; your partner's wave sits dim behind it (asymmetry, 22:10).
+// In the song, both strips show the whole thing with a light sweeping across.
+function drawStrips(t,bars,mode){const L=layout();
+  for(const p of [0,1]){const mine=TURNS.find(o=>o.p===p),other=TURNS.find(o=>o.p!==p),row=L.filter(o=>o.p===p),y0=Math.min(...row.map(o=>o.y)),y1=Math.max(...row.map(o=>o.y+o.s));
+    const top=y0<H/2,sw=Math.min(W*.8,(row[row.length-1].x+row[row.length-1].s)-row[0].x);let sh=Math.min(46,H*.045);
+    const by=top?y1+76:y0-76;   /* (user 08:47) a full letter-height between the countdown/label and the burning line */   // between the text and the ring, on the kid's side
+    /* (user 08:42) the strip's waves were crashing into the ring's outer wave: cap them to the room left before the ring's
+       biggest reach (breathing + song pulse ~1.68R), so they can never meet */
+    {const Rr=Math.min(W*.24,H*.15),reach=Rr*1.68+8,room=Math.abs(by-H/2)-reach-10;sh=Math.max(10,Math.min(sh,room))}
+    g.save();g.translate(W/2,by);if(top)g.rotate(Math.PI);g.globalCompositeOperation='lighter';
+    const ph=phase(t),myTurn=S.st==='play'&&TURNS[S.turn].p===p,rec=myTurn&&!practising(t);
+    const fill=mode==='song'?1:myTurn?(rec?1:0):(S.st==='play'&&S.turn>TURNS.indexOf(mine)?1:(S.st==='close'||mode==='song'?1:0));
+    // baseline
+    g.strokeStyle=`rgba(${RC},.35)`;g.lineWidth=1.5;g.beginPath();g.moveTo(-sw/2,0);g.lineTo(sw/2,0);g.stroke();
+    const NB=72,bw=sw/NB;
+    for(const [side,bright] of [[other.side,.28],[mine.side,1]]){const D=waveData(bars,side,t);
+      for(let k=0;k<NB;k++){const f=k/NB;if(side===mine.side&&myTurn&&rec&&f>ph)break;const n=Math.floor(f*WN),h=D.sm[n]*sh;if(h<1)continue;
+        const nb=Math.max(1,Math.round(h/5));for(let s=0;s<nb;s++){const ff=nb>1?s/(nb-1):1,cl=RC.map((v,m)=>Math.round(v+([D.cr[n],D.cg[n],D.cb[n]][m]-v)*ff));
+          g.fillStyle=`rgba(${cl.map(v=>Math.round(v+(255-v)*.25))},${bright})`;g.fillRect(-sw/2+k*bw+bw*.2,-(s*5+5),bw*.6,3.6)}}}
+    // the light: your playhead, or the sweep during the song
+    // the light (user 22:14): a BURNING WHITE LINE running along the bottom of the strip, white-hot at its tip, cooling to blue behind;
+    // the dots rise up off it. No upright stick.
+    if(mode==='song'||myTurn){const x=-sw/2+ph*sw,tail=Math.min(sw*.45,(x+sw/2));
+      const gr=g.createLinearGradient(x-tail,0,x,0);gr.addColorStop(0,`rgba(${RC},0)`);gr.addColorStop(.7,`rgba(${RC.map(v=>Math.round(v+(255-v)*.5))},.9)`);gr.addColorStop(1,'#fff');
+      g.strokeStyle=gr;g.lineCap='round';g.shadowColor='#fff';g.shadowBlur=16;g.lineWidth=8;g.beginPath();g.moveTo(x-tail,0);g.lineTo(x,0);g.stroke();g.lineWidth=4;g.stroke();   /* 2x thicker (user agreed) */
+      g.fillStyle='#fff';g.shadowBlur=22;g.fillRect(x-7,-7,14,14);g.shadowBlur=0}
+    g.restore()}}
+function hexA(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+function scope(t,R){if(gW!==W||gH!==H)buildGrid();const cx=W/2,cy=H/2;
+  g.fillStyle='#050B0A';g.fillRect(0,0,W,H);
+  const L=lightCv.getContext('2d');L.globalCompositeOperation='source-over';L.clearRect(0,0,W,H);L.globalCompositeOperation='lighter';
+  // the ring's own glow, breathing with the loop
+  const ph=S.st==='ready'?0:phase(t),br=.75+.25*Math.exp(-((ph*4)%1)*5);
+  let gr=L.createRadialGradient(cx,cy,R*.4,cx,cy,R*3.4);gr.addColorStop(0,'rgba(150,255,235,'+(.9*br)+')');gr.addColorStop(.35,'rgba(110,230,210,'+(.45*br)+')');gr.addColorStop(1,'rgba(60,160,150,0)');
+  L.fillStyle=gr;L.fillRect(0,0,W,H);
+  // every sound pulses light from where it sits on the ring, in its buddy's colour
+  const bars=S.st==='song'&&S.done[0]?S.done[0].bars:S.bars;
+  for(const q of bars){const k=Math.exp(-Math.max(0,t-q.hit)/450);if(k<.02)continue;
+    const a=q.slot/SLOTS*2*Math.PI-Math.PI/2+DUR[q.i]*1000/LOOP*Math.PI,rr=R*(q.side==='out'?1.35:.7),x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;
+    const pg=L.createRadialGradient(x,y,0,x,y,R*(1.2+1.6*(1-k)));pg.addColorStop(0,hexA(BUD[q.i],.95*k));pg.addColorStop(1,hexA(BUD[q.i],0));L.fillStyle=pg;const rr2=R*(1.2+1.6*(1-k));L.fillRect(x-rr2,y-rr2,2*rr2,2*rr2)}
+  // keep the light only where the grid's lines are
+  L.globalCompositeOperation='destination-in';L.drawImage(gridCv,0,0,W,H);L.globalCompositeOperation='source-over';
+  g.save();g.globalCompositeOperation='lighter';g.drawImage(lightCv,0,0,W,H);g.drawImage(lightCv,0,0,W,H);
+  // glow without shadowBlur (it cost ~40 fps): shrink the light to a quarter and stretch it back up, which blurs it for free
+  if(!window.__gq){window.__gq=document.createElement('canvas')}const q=window.__gq,qw=Math.ceil(W/4),qh=Math.ceil(H/4);if(q.width!==qw){q.width=qw;q.height=qh}
+  const qx=q.getContext('2d');qx.clearRect(0,0,qw,qh);qx.drawImage(lightCv,0,0,qw,qh);g.imageSmoothingEnabled=true;g.globalAlpha=.9;g.drawImage(q,0,0,W,H);g.restore()}
+function frame(){const t=now();g.fillStyle='#1A1714';g.fillRect(0,0,W,H);if(scopeOn)scope(t,Math.min(W*.24,H*.15));
+  if(!scopeOn){const gr=g.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.6);gr.addColorStop(0,'rgba(60,52,44,.35)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,H)}
+  const R=Math.min(W*.24,H*.15),cx=W/2,cy=H/2;
+  // finished rings stack along the right edge, small
+  if(S.st==='ready'){drawRing(cx,cy,R,[],t,0,false);say('TAP A BUDDY TO JAM!',0,'#F6D3A1',true)}
+  if(S.st==='play'){loopPlay(t,S.bars);drawRing(cx,cy,R,S.bars,t,phase(t),true);drawStrips(t,S.bars,'play');
+    if(t-S.turnT>=TURN)nextTurn(t);
+    const who=S.turn===0?'YOU MAKE THE INSIDE!':'YOU MAKE THE OUTSIDE!',pc=P[TURNS[S.turn].p];
+    if(practising(t)){const left=LOOP-(t-S.turnT);say(left<3000?String(Math.ceil(left/1000))+'...':'PRACTICE!  '+who,0,left<3000?'#fff':pc,left<3000);
+      if(left<3000){const k=1-((left%1000)/1000);g.save();g.globalAlpha=(1-k)*.5;g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R*(1+k*.5),0,7);g.stroke();g.restore()}}
+    else{say('GO!  '+who,0,pc)}}
+  if(S.st==='close'){const k=Math.min(1,(t-S.closeT)/900);loopPlay(t,S.bars);
+    drawRing(cx,cy,R*(1+.12*Math.sin(k*Math.PI)),S.bars,t,phase(t),false);drawStrips(t,S.bars,'song');say('YOUR RING IS DONE!',0,'#fff',true);
+    if(k>=1){S.done=[{bars:S.bars.map(q=>({...q}))}];S.st='song';S.songT=t;S.t0=t}}
+  if(S.st==='song'){const d=S.done[0];loopPlay(t,d.bars);drawRing(cx,cy,R,d.bars,t,phase(t),true);drawStrips(t,d.bars,'song');say(t-S.songT>2*LOOP?'TAP TO JAM AGAIN!':'YOUR SONG!',0,'#fff',true)}
+  const L=layout();drawFrames(L,t);L.forEach(b=>drawBuddy(b,t,S.st!=='play'||!!roleOf(b.p)));requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function tap(b){const t=now();
+  if(S.st==='ready'){start(t);return}
+  if(S.st==='song'){if(t-S.songT>2*LOOP)reset();return}   // the song plays through first; then a tap starts again
+  if(S.st!=='play')return;const role=roleOf(b.p);if(!role)return;   // not your turn
+  pluck(b.i,1,role.side==='in'?1:2);pressed[b.p+'_'+b.i]=t;
+  if(practising(t))return;   // practice lap: you hear it, nothing sticks
+  const slot=Math.round(phase(t)*SLOTS)%SLOTS;S.bars=S.bars.filter(q=>!(q.slot===slot&&q.side===role.side));S.bars.push({slot,p:b.p,i:b.i,side:role.side,hit:t})}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();const L=layout();for(const b of L){if(e.clientX>=b.x-8&&e.clientX<=b.x+b.s+8&&e.clientY>=b.y-8&&e.clientY<=b.y+b.s+8){tap(b);return}}},{passive:false});
+document.getElementById('mode').addEventListener('pointerdown',e=>{const bt=e.target.closest('button');if(!bt)return;e.stopPropagation();
+  if(bt.dataset.m==='restart'){reset();return}
+  if(bt.dataset.g){scopeOn=!scopeOn;bt.classList.toggle('on',scopeOn);return}
+  if(bt.dataset.c){col=bt.dataset.c;document.querySelectorAll('#mode button[data-c]').forEach(x=>x.classList.toggle('on',x.dataset.c===col))}});
+window.__S=()=>S;
+</script>
+<button id="pz" aria-label="Pause"><i></i><i></i></button>
+<div id="pmenu"><div class="pin"><div class="ttl">PAUSED</div><div class="big2"><button class="big" id="pcont">CONTINUE</button><button class="big gold">PHOTO MODE</button></div><div class="sm2"><button class="sm">CHANNELS</button></div></div></div>
+<style>
+@font-face{font-family:EPPixel;src:url(fonts/press-start-2p-400.woff2) format('woff2')}
+/* (user 23:39) Jam is two kids across a table -> pause lives on the SIDE, neutral to both. Same signed-off Drums pause menu, turned 90deg. */
+#pz{position:fixed;left:0;top:50%;transform:translateY(-50%);width:56px;height:56px;border:none;background:none;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+#pz i{display:block;width:20px;height:5px;background:#FFF3DC;opacity:.28}
+#pmenu{position:fixed;left:0;top:0;bottom:0;width:min(46vw,300px);z-index:8;display:none;align-items:center;justify-content:center;background:linear-gradient(90deg,rgba(10,6,20,.97),rgba(14,8,28,.9));overflow:hidden}
+#pmenu::after{content:'';position:absolute;top:0;bottom:0;right:0;width:max(3.6vmin,24px);background:linear-gradient(270deg,#3BA7D3 0 33.3%,#F6B41C 33.3% 66.6%,#E5571F 66.6%);box-shadow:0 0 14px rgba(246,180,28,.45)}
+#pmenu.on{display:flex;animation:pmL .32s cubic-bezier(.2,.9,.3,1)}
+@keyframes pmL{0%{transform:translateX(-100%)}100%{transform:none}}
+#pmenu .pin{flex-shrink:0;transform:rotate(-90deg);width:min(80vh,600px);display:flex;flex-direction:column;align-items:center;gap:2.4vmin;margin-right:max(3.6vmin,24px);--tc:min(6.4vh,36px)}
+#pmenu .ttl{font:var(--tc) EPPixel;color:#F6F0D8;letter-spacing:.08em;text-shadow:0 0 8px rgba(246,240,216,.55);margin-bottom:calc(var(--tc)*.3)}
+#pmenu .big2,#pmenu .sm2{display:grid;grid-template-columns:1fr 1fr;gap:2.4vmin;width:100%}
+#pmenu .sm2{width:84%}
+#pmenu .big{font:min(3.4vh,20px) EPPixel;color:#BFF2E6;background:none;min-height:52px;border:3px solid #3FD9B5;transform:skewX(-8deg);box-shadow:0 0 10px rgba(63,217,181,.45),inset 0 0 10px rgba(63,217,181,.25)}
+#pmenu .big.gold{color:#FFE7B0;border-color:#E8B53A;box-shadow:0 0 10px rgba(232,181,58,.45),inset 0 0 10px rgba(232,181,58,.25)}
+#pmenu .sm{font:min(2.8vh,16px) EPPixel;color:#EDE3CF;background:none;min-height:48px;border:2px solid rgba(237,227,207,.7);transform:skewX(-8deg)}
+#pmenu .big,#pmenu .sm{text-shadow:0 0 1px currentColor,0 0 6px currentColor}
+@keyframes smW{0%,100%{transform:skewX(-8deg)}25%{transform:skewX(-8deg) translateX(-5px)}75%{transform:skewX(-8deg) translateX(5px)}}
+#pmenu .w{animation:smW .25s;border-color:#FFE7B0;color:#FFE7B0}
+</style>
+<script>
+document.getElementById('pz').onclick=()=>{document.getElementById('pmenu').classList.add('on');try{ac&&ac.suspend()}catch(e){}};
+document.getElementById('pcont').onclick=()=>{document.getElementById('pmenu').classList.remove('on');try{ac&&ac.resume()}catch(e){}};
+document.querySelectorAll('#pmenu .sm,#pmenu .gold').forEach(b=>b.addEventListener('pointerdown',()=>{b.classList.remove('w');void b.offsetWidth;b.classList.add('w');setTimeout(()=>b.classList.remove('w'),300)}));
+</script>
+<script>/* inside the app: CHANNELS goes back to the app's Channels screen */
+(function(){if(parent===window)return;document.querySelectorAll('#pmenu .sm').forEach(b=>{if(/CHANNELS/.test(b.textContent))b.addEventListener('click',()=>{try{parent.newPageChannels()}catch(e){}})})})();</script><style>/* (user 08:32) PHOTO MODE is Coming Soon: dimmed like the Song Maker tile, same amber tag */
+#pmenu .big.gold{position:relative;color:rgba(255,231,176,.28)!important;border-color:rgba(232,181,58,.28)!important;box-shadow:none!important;text-shadow:none!important}
+#pmenu .big.gold::after{content:'COMING SOON';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) skewX(8deg) rotate(-8deg);padding:3px 8px;background:#1E1D20;border:2px solid #F6B41C;border-radius:4px;color:#F6B41C;font:12px SP,system-ui,sans-serif;font-weight:900;letter-spacing:.04em;white-space:nowrap;text-shadow:none}</style><script>/* frame-rate meter for the new pages: shows when the app is opened with ?perf (same switch as the app's hitch meter) */
+(function(){let on=false;try{on=/[?&]perf\b/.test(parent.location.search+location.search)||!!localStorage.getItem('ep_perf')}catch(e){}if(!on)return;
+const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99;font:12px/1.3 monospace;color:#9F9;background:rgba(0,0,0,.7);padding:4px 7px;border-radius:4px;pointer-events:none';document.body.appendChild(d);
+let n=0,worst=0,last=performance.now(),t0=last,slow=0;function f(t){const dt=t-last;last=t;n++;if(dt>worst)worst=dt;if(dt>34)slow++;if(t-t0>=1000){d.textContent=Math.round(n*1000/(t-t0))+' fps · worst '+Math.round(worst)+'ms · slow '+slow;n=0;worst=0;slow=0;t0=t}requestAnimationFrame(f)}requestAnimationFrame(f)})();</script><style>/* (user 08:4x) SOUNDS removed: CHANNELS sits alone, centred */#pmenu .sm2{grid-template-columns:1fr!important;width:50%!important;margin:0 auto}</style></body></html>

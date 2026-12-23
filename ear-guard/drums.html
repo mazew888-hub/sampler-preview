@@ -1,0 +1,493 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Drums prototype</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;touch-action:none;background:#222}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#panel{position:fixed;right:10px;top:10px;bottom:10px;width:min(340px,calc(100% - 20px));overflow:auto;background:rgba(255,250,242,.95);border-radius:22px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .25s;color:#3E2621;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#panel.hide{transform:translateX(calc(100% + 20px))}
+#dock{position:fixed;right:10px;bottom:12px;display:flex;gap:8px;z-index:5}
+#dock button{height:52px;padding:0 16px;border:none;border-radius:26px;background:#3E2621;color:#fff;font:600 15px system-ui}
+#dock .go{background:#2FB67C}
+h3{margin:4px 0 6px;font-size:18px}h4{margin:16px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#956A5C;border-top:1px solid #ecdccd;padding-top:10px}
+h4 em{font-style:normal;background:#2FB67C;color:#fff;border-radius:8px;padding:1px 6px;font-size:10px;margin-left:6px;vertical-align:1px}
+.row{margin:8px 0}.row label{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:3px}.row label b{font-weight:700;color:#956A5C}
+input[type=range]{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:none;border-radius:14px;padding:8px 10px;font:600 13px system-ui;background:#F1E4D8;color:#3E2621;display:flex;align-items:center;gap:6px}
+.chip.on{background:#3E2621;color:#fff}
+.chip svg{width:18px;height:18px}
+.sw{display:inline-flex;gap:2px}.sw i{width:9px;height:14px;border-radius:3px;display:block}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{flex:1;min-width:90px;height:44px;border:none;border-radius:14px;font:600 14px system-ui;background:#F1E4D8;color:#3E2621}
+textarea{width:100%;height:80px;font:12px ui-monospace,monospace;border-radius:10px;border:1px solid #d9c7b8;margin-top:8px;display:none}
+.hint{font-size:12px;color:#956A5C;margin:4px 0}
+.saved{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+@font-face{font-family:SP;src:url(fonts/league-spartan-900.woff2)}
+canvas#fog{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#c{bottom:auto;height:var(--kc,var(--kh))!important;image-rendering:pixelated;filter:brightness(1.25) saturate(1.2)}
+canvas#kg{position:fixed;left:0;right:0;top:0;width:100%;height:var(--kc,var(--kh));mix-blend-mode:screen;opacity:.9;pointer-events:none;image-rendering:auto}   /* glow = tiny copy stretched up (no per-frame CSS blur: it slowed the iPad, 23:19) */
+#crt{position:fixed;inset:0;pointer-events:none;z-index:9;background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 2px,transparent 2px 4px),repeating-linear-gradient(90deg,rgba(255,0,60,.05) 0 1px,rgba(0,255,120,.05) 1px 2px,rgba(60,90,255,.05) 2px 3px);mix-blend-mode:multiply}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:9;background:radial-gradient(110% 80% at 50% 40%,transparent 50%,rgba(10,0,20,.75));box-shadow:inset 0 0 60px 10px rgba(0,0,0,.8)}
+#pads{position:fixed;left:0;right:0;bottom:0;height:var(--ph);display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;padding:6px;box-sizing:border-box;z-index:3}#pads .pad{min-height:0;min-width:0}#pads .pad img:not(.sq){height:100%;width:auto;max-width:100%}
+.pad{position:relative;border:0;background:none;padding:0;overflow:visible;contain:none;display:flex;align-items:center;justify-content:center;transition:transform .06s;-webkit-tap-highlight-color:transparent}
+.pad img{position:relative;width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 0 4px var(--c)) brightness(.9);transition:transform .09s}
+.pad.down img{}   /* the buddy itself lights up clearly (user 22:49: they did not light at all) */   /* no squash (user 22:27): the size you can touch never changes; it lights up instead */
+.pad.down{background:none}
+#lab{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 30px);text-align:center;font-family:EPPixel,monospace;font-weight:400;font-size:min(4.6vw,32px);letter-spacing:.08em;padding:0 64px;color:#FFF3DC;z-index:3;pointer-events:none;transition:opacity .35s;
+  text-shadow:0 0 1px #FFF,0 0 3px rgba(255,231,194,.7),0 0 9px rgba(246,180,28,.4),0 2px 0 #1A0A26,0 0 8px #0A0414,0 0 18px #0A0414}   /* (23:20) under the CRT so it gets the scanlines, below the top edge so it never clips, glow toned down so it isn't blown out; PRESS START type */
+#lab.pop{animation:labpop .6s cubic-bezier(.33,.4,.25,1)}
+@keyframes labpop{0%{opacity:0;filter:brightness(2.2)}30%{opacity:1}100%{opacity:1;filter:brightness(1)}}
+#core{position:fixed;left:50%;top:calc(var(--kc,var(--kh))/2);width:22vmin;height:22vmin;margin:-11vmin 0 0 -11vmin;border-radius:50%;pointer-events:none;z-index:2;mix-blend-mode:screen;opacity:0;background:radial-gradient(circle,rgba(255,255,255,.95) 0,var(--cc,#ff2e88) 22%,rgba(0,0,0,0) 70%)}
+canvas#osc{position:fixed;left:0;top:0;width:100%;height:var(--kc,var(--kh));pointer-events:none;filter:brightness(1.25) saturate(1.2)}   /* sits UNDER the kaleidoscope so the real dot stays on top: no dark patch (user 22:45) */
+.pad .bl{position:absolute;inset:-70%;border-radius:50%;pointer-events:none;opacity:0;will-change:opacity,transform;background:radial-gradient(circle at 50% 50%,#fff 0,var(--c) 14%,color-mix(in srgb,var(--c) 55%,transparent) 32%,transparent 66%)}   /* (19 Dec) carries the whole flash now: the per-frame drop-shadow filter cost iPad its frame rate (11 fps in the user's 10:38 recording) */
+canvas#cast{display:none}
+canvas#aur{display:none;position:fixed;left:0;top:calc(var(--kh)*.74);width:100%;height:calc(var(--kh)*.42);pointer-events:none;image-rendering:auto;mix-blend-mode:screen;opacity:.75;-webkit-mask-image:linear-gradient(to top,#000 0%,#000 45%,transparent 92%);mask-image:linear-gradient(to top,#000 0%,#000 45%,transparent 92%)}   /* starts BEHIND the buddies so there is no dark gap (user 22:58), stays low so it doesn't reach the kaleidoscope */   /* AURORA CURTAINS (user 22:55: lines were horizontal) rising from the buddies, never touching the kaleidoscope */
+.tube{position:fixed;left:0;right:0;top:calc(var(--kh) - 6px);height:12px;z-index:4;pointer-events:none;background:linear-gradient(#3A9BD0 0 33%,#F2B233 33% 66%,#E8572A 66% 100%);box-shadow:0 0 14px rgba(242,178,51,.45),0 0 3px rgba(255,255,255,.5)}
+.beam{position:fixed;width:26px;margin-left:-13px;bottom:calc(100% - var(--kh));height:0;z-index:3;pointer-events:none;border-radius:13px 13px 0 0;background:linear-gradient(to top,var(--c),rgba(255,255,255,0));mix-blend-mode:screen}
+.flare{position:fixed;width:40px;margin-left:-20px;z-index:5;pointer-events:none;border-radius:10px;background:radial-gradient(ellipse at center,#fff 0,var(--c) 35%,transparent 72%);mix-blend-mode:screen}
+.rbow{position:fixed;left:0;right:0;bottom:0;height:var(--ph);z-index:2;pointer-events:none;background:linear-gradient(167deg,transparent 0 22%,#3A9BD0 22% 40%,#F2B233 40% 58%,#E8572A 58% 76%,transparent 76%);opacity:.85;box-shadow:0 -6px 22px rgba(242,178,51,.35)}   /* Record's rainbow WIPES ACROSS the buddies on a slant (user 23:09), fat stripes, like Beats' tube behind the tags (user 23:08-09) */
+.rbow::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 2px,transparent 2px 4px)}
+.cloud{position:fixed;left:0;right:0;bottom:0;width:100%;height:calc(var(--ph) + 10vmin);z-index:2;pointer-events:none;image-rendering:pixelated}   /* lowered a little for space (user 23:15) */
+.cglow{position:fixed;left:0;right:0;bottom:0;height:calc(var(--ph) + 10vmin);z-index:2;pointer-events:none;mix-blend-mode:screen;-webkit-mask-size:100% 100%;mask-size:100% 100%;image-rendering:pixelated}
+#pz{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:6px;width:56px;height:56px;border:0;background:none;z-index:7;-webkit-tap-highlight-color:transparent}
+#pz::before,#pz::after{content:'';position:absolute;top:18px;width:6px;height:20px;border-radius:2px;background:rgba(255,243,220,.28)}#pz::before{right:24px}#pz::after{right:14px}
+@font-face{font-family:EPPixel;src:url(fonts/press-start-2p-400.woff2) format('woff2')}
+#pmenu{position:fixed;left:0;right:0;bottom:0;min-height:var(--ph);z-index:8;background:linear-gradient(180deg,rgba(14,8,28,.9),rgba(10,6,20,.97));display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:2.4vmin;padding:calc(max(3.6vmin,24px) + min(6.4vw,36px)) 4vw calc(env(safe-area-inset-bottom,0px) + 16px);--tc:min(6.4vw,36px);box-sizing:border-box}
+#pmenu::before{content:'';position:absolute;left:0;right:0;top:0;height:max(3.6vmin,24px);background:linear-gradient(180deg,#3BA7D3 0 33.3%,#F6B41C 33.3% 66.6%,#E5571F 66.6%);box-shadow:0 0 14px rgba(246,180,28,.45)}   /* (user 23:32) rainbow strip across the top = the logo/Record stripes */
+#pmenu{position:fixed}#pmenu .big,#pmenu .sm2>*{text-shadow:0 0 1px currentColor,0 0 6px currentColor}   /* softness via glow, NOT filter: Safari drew a purple line from the filter layer */#pmenu .ttl{text-shadow:0 0 8px rgba(246,240,216,.55)}   /* (user 23:32) menu too crisp vs the CRT page -> same soft phosphor bleed */
+#pmenu.on{display:flex;animation:pmUp .32s cubic-bezier(.2,.9,.3,1)}
+@keyframes pmUp{0%{transform:translateY(100%)}100%{transform:none}}
+#pmenu.on>*{animation:pmIn .4s both}#pmenu.on>*:nth-child(2){animation-delay:.08s}#pmenu.on>*:nth-child(3){animation-delay:.14s}
+@keyframes pmIn{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}   /* (user 23:30) a dark-violet glass panel that SLIDES UP with a teal edge, not a pitch-black block */
+#pmenu .ttl{margin-bottom:calc(var(--tc)*.3);font:min(6.4vw,36px) EPPixel;color:#F6F0D8;letter-spacing:.08em}
+#pmenu .big2{display:grid;grid-template-columns:1fr 1fr;gap:2.4vmin;width:100%;max-width:720px}
+#pmenu .big{font:min(3.4vw,20px) EPPixel;color:#BFF2E6;background:none;padding:2.6vmin 0;min-height:52px;border:3px solid #3FD9B5;transform:skewX(-8deg);box-shadow:0 0 10px rgba(63,217,181,.45),inset 0 0 10px rgba(63,217,181,.25)}
+#pmenu .big.gold{color:#FFE7B0;border-color:#E8B53A;box-shadow:0 0 10px rgba(232,181,58,.45),inset 0 0 10px rgba(232,181,58,.25)}
+#pmenu .sm2{display:grid;grid-template-columns:1fr 1fr;gap:1.6vmin 3vmin;width:84%;max-width:600px}
+#pmenu .sm{font:min(2.8vw,16px) EPPixel;color:#EDE3CF;background:none;padding:0;min-height:48px;border:2px solid rgba(237,227,207,.7);transform:skewX(-8deg)}
+</style></head><body>
+<canvas id="fog"></canvas><canvas id="osc"></canvas><canvas id="kg"></canvas><canvas id="c"></canvas><div id="lab">TAP A DRUM!</div><canvas class="cloud" id="cloud"></canvas><div class="cglow" id="cglow"></div><div id="pads"></div><button id="pz" aria-label="Pause"></button><div id="pmenu"><div class="ttl">PAUSED</div><div class="big2"><button class="big" id="pcont">CONTINUE</button><button class="big gold" id="pphoto">PHOTO MODE</button></div><div class="sm2"><button class="sm">CHANNELS</button></div></div><div id="vig"></div><div id="crt"></div><button id="dialsBtn" style="position:fixed;top:10px;left:10px;z-index:7;height:44px;padding:0 16px;border:none;border-radius:22px;background:rgba(30,16,60,.85);color:#FFE07A;font:16px SP;letter-spacing:.05em">DIALS</button>
+<div id="dock" style="display:none"><button class="go" id="beat">▶ Beat</button><button id="toggle">Hide dials</button></div>
+<div id="panel" class="hide" style="z-index:6">
+  <h3>Kaleidoscope playground</h3>
+  <div class="hint">Tap the picture for a hit. Your favourites are the 💗 chips. New dials are marked NEW.</div>
+  <div class="saved" id="saved"></div>
+  <div class="btns"><button class="btn" id="relayout">New layout</button><button class="btn" id="riff">🎲 Riff on this</button></div>
+
+  <h4>Ink &amp; goo <em>NEW</em></h4>
+  <div class="row"><label>Goo (shapes melt together) <b id="v_goo"></b></label><input type="range" id="goo" min="0" max="100" step="1"></div>
+  <div class="row"><label>Echo copies <b id="v_echo"></b></label><input type="range" id="echo" min="0" max="3" step="1"></div>
+  <div class="row"><label>Echo distance <b id="v_echodist"></b></label><input type="range" id="echodist" min="5" max="100" step="1"></div>
+  <div class="row"><label>Echo direction</label><div class="chips" id="echodir"></div></div>
+
+  <h4>Emblems <em>NEW</em></h4>
+  <div class="row"><label>How many</label><div class="chips" id="emblems"></div></div>
+  <div class="row"><label>Hits go to</label><div class="chips" id="turns"></div></div>
+
+  <h4>Pieces</h4>
+  <div class="row"><label>Shapes (pick any)</label><div class="chips" id="shapes"></div></div>
+  <div class="row"><label>Pieces <b id="v_count"></b></label><input type="range" id="count" min="1" max="30" step="1"></div>
+  <div class="row"><label>Size <b id="v_size"></b></label><input type="range" id="size" min="10" max="160" step="1"></div>
+  <div class="row"><label>Size variety <b id="v_vary"></b></label><input type="range" id="vary" min="0" max="100" step="1"></div>
+  <div class="row"><label>Spread from centre <b id="v_spread"></b></label><input type="range" id="spread" min="5" max="100" step="1"></div>
+  <div class="row"><label>Snap to a grid</label><div class="chips" id="snap"></div></div>
+  <div class="row"><label>Centre piece</label><div class="chips" id="centre"></div></div>
+  <div class="row"><label>Floating strays <b id="v_strays"></b></label><input type="range" id="strays" min="0" max="12" step="1"></div>
+
+  <h4>Mirrors</h4>
+  <div class="row"><label>Mirrors <b id="v_seg"></b></label><input type="range" id="seg" min="2" max="16" step="1"></div>
+  <div class="row"><label>Kind</label><div class="chips" id="mirror"></div></div>
+  <div class="row"><label>Zoom <b id="v_zoom"></b></label><input type="range" id="zoom" min="40" max="200" step="1"></div>
+
+  <h4>Colour &amp; paper</h4>
+  <div class="row"><label>Palette</label><div class="chips" id="pals"></div></div>
+  <div class="row"><label>Colour by</label><div class="chips" id="colorby"></div></div>
+  <div class="row"><label>Background</label><div class="chips" id="bg"></div></div>
+  <div class="row"><label>Overlap</label><div class="chips" id="blend"></div></div>
+  <div class="row"><label>Darkest overlap (overprint) ✨ <b id="v_floor"></b></label><input type="range" id="floor" min="0" max="100" step="1"></div>
+  <div class="hint">Higher keeps crossings bright and colourful, lower lets them go deeper.</div>
+  <div class="row"><label>See-through <b id="v_alpha"></b></label><input type="range" id="alpha" min="20" max="100" step="1"></div>
+  <div class="row"><label>White gaps between pieces <b id="v_gap"></b></label><input type="range" id="gap" min="0" max="12" step="1"></div>
+  <div class="row"><label>Paper grain <b id="v_grain"></b></label><input type="range" id="grain" min="0" max="100" step="1"></div>
+  <div class="row"><label>Print misregistration <b id="v_misreg"></b></label><input type="range" id="misreg" min="0" max="12" step="1"></div>
+
+  <h4>On each hit</h4>
+  <div class="row"><label>How it shifts</label><div class="chips" id="shiftmode"></div></div>
+  <div class="row"><label>How much shifts <b id="v_shift"></b></label><input type="range" id="shift" min="0" max="100" step="1"></div>
+  <div class="row"><label>Shift speed <b id="v_speed"></b></label><input type="range" id="speed" min="5" max="100" step="1"></div>
+  <div class="row"><label>How it pulses</label><div class="chips" id="pulsemode"></div></div>
+  <div class="row"><label>Pulse strength <b id="v_pulse"></b></label><input type="range" id="pulse" min="0" max="100" step="1"></div>
+  <div class="row"><label>Pulse fade <b id="v_fade"></b></label><input type="range" id="fade" min="5" max="100" step="1"></div>
+  <div class="row"><label>Drift between hits <b id="v_drift"></b></label><input type="range" id="drift" min="0" max="100" step="1"></div>
+
+  <h4>Save &amp; send</h4>
+  <div class="btns"><button class="btn" id="keep">💗 Keep this one</button><button class="btn" id="copy">Copy settings</button></div>
+  <textarea id="out" readonly></textarea>
+  <div class="hint">"Copy settings" copies every 💗 you kept (your earlier ones included).</div>
+</div>
+<script src="ear-guard.js"></script>
+<script>
+const PALS={
+ overprint:{n:'Overprint',bg:'#FFF7E8',c:['#2F5BFF','#FF85EE','#00A8F0','#FFB833','#FF5A1F']},
+ cmyk:{n:'Poster inks',bg:'#EEEEE8',c:['#E31F26','#E6007E','#00A3E0','#F5E50A','#00A14B','#E8891F']},
+ blob:{n:'Blobs',bg:'#FFFFFF',c:['#A0007A','#0088D1','#E8004C','#FFE600','#A5C400','#F07800']},
+ retro:{n:'Retro flower',bg:'#E9E2D8',c:['#1BA8C9','#1F6B2E','#E8B321','#E05A1A','#EE6FB0','#2C49C9']},
+ quilt:{n:'Quilt',bg:'#FFFFFF',c:['#2B2D5C','#D7266D','#8FC9D6','#BFE3D9','#A54C8C','#B9B02E']},
+ coral:{n:'Coral reef',bg:'#FAEAC2',c:['#E8364A','#F27B6B','#F7A08C','#3FC1C9','#7FB7B5','#2A8FA8']},
+ candy:{n:'Candy',bg:'#FFF3D6',c:['#F45D9C','#F78FB3','#FFD27F','#3FD1C9','#9FD08B','#7A2048']},
+ mod:{n:'Mod flowers',bg:'#EEE6DA',c:['#1FA6D6','#F05FA8','#1F6B3A','#E9B72A','#EA4B1C','#2E4FA3']},
+ primary:{n:'Primary',bg:'#FFFFFF',c:['#E8312F','#1FA9E1','#F6E31C','#0E9E4A','#2B2B2B']},
+ mustard:{n:'Mustard',bg:'#F7F4EE',c:['#F4B63A','#C9A46B','#9C7448','#E7D3A8']},
+ orange:{n:'Honeycomb',bg:'#EFE6D2',c:['#F28C28','#F46A1F','#E5532A','#F6A64A']},
+ pastel:{n:'Pastel',bg:'#FFF6DC',c:['#F07E6E','#B5D9A6','#8C7B6E','#E8A35A','#F4C6B0']},
+ night:{n:'Night',bg:'#26303A',c:['#F2765F','#F6E27F','#3BA4C8','#2E5E8E','#8FC9D6','#1E6E6A']},
+ peach:{n:'Echo Pop',bg:'#FBE5D8',c:['#8B7FE8','#2FB6A8','#F07B4F','#E8679A','#5DA9E9','#8CC63F','#F2B233']}};
+const SHAPES={circle:'C',capsule:'M-.5,-.5 L.5,-.5 A.5,.5 0 0 1 .5,.5 L-.5,.5 A.5,.5 0 0 1 -.5,-.5Z',quarter:'M-.5,-.5 L.9,-.5 A1.4,1.4 0 0 1 -.5,.9Z',
+  drop:'M0,-1 C.55,-.35 .7,.05 .7,.3 A.7,.7 0 0 1 -.7,.3 C-.7,.05 -.55,-.35 0,-1Z',petal:'M0,-1 Q.8,0 0,1 Q-.8,0 0,-1Z',half:'M-1,.3 A1,1 0 0 1 1,.3Z',
+  diamond:'M0,-1 L.55,0 L0,1 L-.55,0Z',tri:'M0,-1 L.87,.5 L-.87,.5Z',square:'M-.7,-.7 L.7,-.7 L.7,.7 L-.7,.7Z',kite:'M0,-1 L.5,-.2 L0,1 L-.5,-.2Z',
+  hex:'M1,0 L.5,.87 L-.5,.87 L-1,0 L-.5,-.87 L.5,-.87Z',chevron:'M-.9,-.5 L0,.2 L.9,-.5 L.9,.1 L0,.8 L-.9,.1Z',
+  cube:'M0,0 L-.87,-.5 L0,-1 L.87,-.5Z|M0,0 L0,1 L-.87,.5 L-.87,-.5Z|M0,0 L.87,-.5 L.87,.5 L0,1Z'};
+const SHNAME={circle:'Circle',capsule:'Capsule',quarter:'Quarter',drop:'Drop',petal:'Petal',half:'Half moon',diamond:'Diamond',tri:'Triangle',square:'Square',kite:'Kite',hex:'Hexagon',chevron:'Chevron',cube:'Cube'};
+const NEWSH={capsule:1,quarter:1,drop:1};
+const DEF={pal:'quilt',seg:6,count:5,size:37,alpha:71,shift:100,drift:0,pulse:100,grain:100,shapes:['diamond'],vary:45,spread:60,snap:'none',centre:'none',strays:0,mirror:'mirror',zoom:100,colorby:'random',bg:'palette',blend:'overprint',gap:0,misreg:0,shiftmode:'slide',speed:45,pulsemode:'breathe',fade:50,goo:0,echo:0,echodist:30,echodir:'out',emblems:1,turns:'all',floor:45};
+// starting look, built from the new references: overprint inks, chunky circles and capsules, three emblems taking turns
+const START={pal:'overprint',seg:4,count:3,size:80,alpha:80,shift:100,drift:0,pulse:100,grain:60,shapes:['circle','capsule'],vary:25,spread:52,snap:'none',centre:'none',strays:0,mirror:'mirror',zoom:100,colorby:'random',bg:'palette',blend:'overprint',gap:0,misreg:0,shiftmode:'slide',speed:45,pulsemode:'breathe',fade:60,goo:0,echo:0,echodist:30,echodir:'out',emblems:3,turns:'turns'};
+const CLOSEST={pal:'retro',seg:4,count:8,size:21,alpha:80,shift:100,drift:1,pulse:100,grain:60,shapes:['circle','capsule'],vary:100,spread:47,snap:'none',centre:'circle',strays:0,mirror:'mirror',zoom:119,colorby:'random',bg:'dark',blend:'overprint',gap:0,misreg:0,shiftmode:'slide',speed:45,pulsemode:'breathe',fade:55,goo:0,echo:0,echodist:100,echodir:'out',emblems:1,turns:'all',floor:45};
+const FAVS=[
+ {pal:'quilt',seg:6,count:5,size:37,alpha:71,shift:100,drift:0,pulse:100,grain:100},
+ {pal:'candy',seg:6,count:5,size:41,alpha:50,shift:100,drift:2,pulse:100,grain:100,shapes:['diamond','tri','square','kite','hex','chevron','cube','petal','half','circle'],vary:100,spread:64,snap:'rings',centre:'circle',strays:0,mirror:'rotate',zoom:84,colorby:'random',bg:'palette',blend:'overprint',gap:0,misreg:2,shiftmode:'slide',speed:45,pulsemode:'breathe',fade:100},
+ {pal:'quilt',seg:6,count:5,size:29,alpha:71,shift:100,drift:0,pulse:100,grain:100,shapes:['circle','diamond'],vary:45,spread:60,snap:'none',centre:'none',strays:0,mirror:'mirror',zoom:100,colorby:'random',bg:'palette',blend:'overprint',gap:0,misreg:0,shiftmode:'slide',speed:45,pulsemode:'breathe',fade:50},
+ {pal:'peach',seg:6,count:4,size:30,alpha:100,shift:100,drift:0,pulse:100,grain:100,shapes:['tri','kite','diamond','square','chevron'],vary:72,spread:60,snap:'iso',centre:'none',strays:0,mirror:'rotate',zoom:100,colorby:'random',bg:'palette',blend:'overprint',gap:0,misreg:1,shiftmode:'slide',speed:65,pulsemode:'pop',fade:50},
+ START,
+ CLOSEST];
+const FAVNAME=['Tiles','Candy rings','Quilt dots','Iso pop','Overprint emblems','Closest yet ⭐'];
+const clone=o=>JSON.parse(JSON.stringify(o));
+const full=s=>Object.assign(clone(DEF),clone(s));
+let P=full(CLOSEST);
+const cv=document.getElementById('c'),x=cv.getContext('2d');let W=0,H=0,DPR=1;
+function fit(){DPR=.25;   // PIXEL GRID (user 22:15): the kaleidoscope is drawn at 1 pixel per 4 screen points, then shown blocky under the CRT
+  W=innerWidth;{const padH=Math.min(innerHeight*(innerWidth>innerHeight?.36:.5),2*(innerWidth-12-12)/4+4+12,Math.min(innerWidth,innerHeight)>=600?innerHeight*.3:1e9);   /* (user 10:44) iPad: smaller pad area, more room for the kaleidoscope */H=Math.round(innerHeight-padH)}document.documentElement.style.setProperty('--kh',H+'px');document.documentElement.style.setProperty('--ph',(innerHeight-H)+'px');{const vm=Math.min(innerWidth,innerHeight)/100;H=Math.round(H-10*vm-6);document.documentElement.style.setProperty('--kc',H+'px')}   /* (user 10:36 iPad) the kaleidoscope's own box ends where the cloud starts, so it never overlaps it */fogFit();cv.width=W*DPR;cv.height=H*DPR;makeGrain()}
+addEventListener('resize',()=>{fit();build(true)});
+let grainC=null;function makeGrain(){grainC=document.createElement('canvas');grainC.width=grainC.height=256;const g=grainC.getContext('2d'),im=g.createImageData(256,256);
+  for(let i=0;i<im.data.length;i+=4){const v=Math.random()<.5?0:255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=Math.random()*22;if(Math.random()<.003)im.data[i+3]=110}g.putImageData(im,0,0)}
+let seed=7,seed0=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const paths={};function path(k){if(!paths[k])paths[k]=SHAPES[k]==='C'?null:SHAPES[k].split('|').map(d=>new Path2D(d));return paths[k]}
+const md=(a,n)=>((a%n)+n)%n;
+let EMB=[],hitN=0,turn=0;
+function fullR(){const vm=Math.min(innerWidth,innerHeight)/100;return Math.min(Math.min(W,H)*.5*P.zoom/100,H*.34)}   /* (user 10:36 iPad photo) clear the cloud top (cloud rises 10vmin above the pads) incl. petal overshoot */   /* never spill into the clouds (user 23:28, iPad) */
+function layoutEmb(){const n=P.emblems,cols=n===4?2:n,rows=n===4?2:1;const cw=W/cols,ch=H/rows;const out=[];
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)out.push({cx:cw*(c+.5),cy:ch*(r+.5),R:Math.min(cw,ch)*.5*P.zoom/100});return out}
+function spot(e){const R=e.R*P.spread/100*1.6,half=Math.PI/(P.mirror==='rotate'?P.seg/2:P.seg);let a=rnd()*half,r=(.15+.85*Math.sqrt(rnd()))*R;let px=Math.cos(a)*r,py=Math.sin(a)*r;
+  if(P.snap!=='none'){const g=Math.max(6,P.size*e.k*(P.snap==='iso'?1.1:1.3));if(P.snap==='iso'){const q=Math.round(py/(g*.866));px=Math.round(px/g-(q%2)*.5)*g+(q%2)*g*.5;py=q*g*.866}else if(P.snap==='rings'){const rr=Math.max(1,Math.round(r/g))*g;px=Math.cos(a)*rr;py=Math.sin(a)*rr}else{px=Math.round(px/g)*g;py=Math.round(py/g)*g}}
+  return{x:px,y:py}}
+function piece(e){const s=spot(e),sh=P.shapes[Math.floor(rnd()*P.shapes.length)]||'circle';const rot=P.snap==='iso'?Math.floor(rnd()*6)*Math.PI/3:rnd()*6.283;
+  return{x:s.x,y:s.y,rot,sc:P.size*e.k*(1-P.vary/100*.6+rnd()*P.vary/100*1.2),sh,ci:Math.floor(rnd()*99),flip:1,alive:1}}
+function build(keepSeed){if(!keepSeed)seed0=Math.floor(Math.random()*1e9)+1;seed=seed0;const FR=fullR();
+  EMB=layoutEmb().map(e=>{e.k=e.R/FR;e.pv=0;e.fl=0;e.pieces=[];for(let i=0;i<P.count;i++){const p=piece(e);p.t={x:p.x,y:p.y,rot:p.rot,flip:1};e.pieces.push(p)}
+    e.strays=[];for(let i=0;i<P.strays;i++){const a=rnd()*6.283,r=e.R*(1.05+rnd()*.5);e.strays.push({x:Math.cos(a)*r,y:Math.sin(a)*r,rot:rnd()*6.28,sc:P.size*e.k*(.4+rnd()*.4),sh:P.shapes[0]||'tri',ci:Math.floor(rnd()*99)})}
+    e.centre=P.centre==='none'?null:{sh:P.centre};return e});turn=0}
+function colIdx(p,i){let k=p.ci;if(P.colorby==='shape')k=P.shapes.indexOf(p.sh)*2+1;if(P.colorby==='ring')k=Math.floor(Math.hypot(p.x,p.y)/Math.max(8,P.size*1.2));if(P.colorby==='mono')k=1+(i%2);return k}
+function hit(st=1){hitN++;const targets=P.turns==='turns'&&EMB.length>1?[EMB[turn++%EMB.length]]:EMB;const amt=P.shift/100*st;
+  targets.forEach(e=>{e.pv=Math.min(1.5,e.pv+st*P.pulse/70);e.fl=Math.min(1,e.fl+st*P.pulse/140);const ps=e.pieces;
+    if(P.shiftmode==='swap'){const n=ps.length;for(let i=0;i<n;i++)if(rnd()<amt*.6){const j=Math.floor(rnd()*n);const a=ps[i].t,b=ps[j].t;[a.x,b.x]=[b.x,a.x];[a.y,b.y]=[b.y,a.y]}}
+    else ps.forEach(p=>{if(rnd()>amt)return;
+      if(P.shiftmode==='slide'){const s=spot(e);p.t.x=s.x;p.t.y=s.y;p.t.rot=p.rot+(rnd()-.5)*2*amt;p.ci+=rnd()<.5?1:0}
+      if(P.shiftmode==='flip'){p.t.flip=-p.t.flip;p.ci+=1}
+      if(P.shiftmode==='turn'){p.t.rot+=Math.PI/3*(rnd()<.5?1:-1)}
+      if(P.shiftmode==='pop'&&p.alive){p.alive=0;p.pending=spot(e)}
+      if(P.shiftmode==='colour'){p.ci+=1+Math.floor(rnd()*3)}})})}
+function bgCol(){const pal=PALS[P.pal];return P.bg==='palette'?pal.bg:P.bg==='paper'?'#F3EBDD':P.bg==='dark'?'#1E2229':'#FFFFFF'}
+// draws one piece plus its echo copies; `only` = draw just one palette colour (used by goo layers)
+function drawPiece(c,p,i,a,popMul,e,only){if(c===PC)PC.flipM=p.sh==='quarter'?new DOMMatrix([0,1,1,0,0,0]):new DOMMatrix([-1,0,0,1,0,0]);const pal=PALS[P.pal].c,L=pal.length,pm=(p.pop==null?1:p.pop)*(popMul||1);if(pm<=.001)return;
+  const gap=P.gap>0&&only==null,base=colIdx(p,i);
+  for(let k=P.echo;k>=0;k--){let ox=0,oy=0;
+    if(k){const d=P.echodist*e.k*k*(1+.8*e.pv);const ang=P.echodir==='out'?Math.atan2(p.y,p.x):P.echodir==='side'?0:p.rot;ox=Math.cos(ang)*d;oy=Math.sin(ang)*d}
+    c.save();c.translate(p.x+ox,p.y+oy);c.rotate(p.rot);c.scale(p.sc*(p.flip||1)*pm,p.sc*pm);c.globalAlpha=only==null?a:1;
+    if(gap){c.strokeStyle=bgCol();c.lineWidth=P.gap/Math.max(1,p.sc*pm);c.lineJoin='round'}
+    const ci=md(base+k,L);
+    if(p.sh==='circle'){if(only==null||only===ci){c.fillStyle=pal[ci];c.beginPath();c.arc(0,0,.8,0,7);c.fill();DRAWN++;if(gap)c.stroke()}}
+    else path(p.sh).forEach((pp,f)=>{const fi=p.sh==='cube'?md(base+k+f,L):ci;if(only!=null&&only!==fi)return;c.fillStyle=pal[fi];c.fill(pp);DRAWN++;if(gap)c.stroke(pp)});
+    c.restore()}}
+function scene(c,only,a,comp){const segs=P.seg,step=2*Math.PI/segs,ms=P.mirror==='rotate'?[1]:[1,-1];
+  EMB.forEach(e=>{c.save();c.translate(e.cx,e.cy);let sc=1,bloom=1,popMul=1;if(P.pulsemode==='breathe')sc=1+.09*e.pv;if(P.pulsemode==='bloom')bloom=1+.25*e.pv;if(P.pulsemode==='pop')popMul=1+.35*e.pv;c.scale(sc,sc);c.rotate(window.TWR||0);if(segs===3)c.rotate(Math.PI/2);   // 3-way sits as an upright Y (user 22:42) so it always has an orientation
+    if(comp)c.globalCompositeOperation=comp;
+    for(let s=0;s<segs;s++)for(const m of ms){c.save();c.rotate(s*step);c.scale(1,m);
+      e.pieces.forEach((p,i)=>drawPiece(c,{x:p.x*bloom,y:p.y*bloom,rot:p.rot,sc:p.sc,sh:p.sh,ci:p.ci,flip:p.flip,pop:p.pop},i,a,popMul,e,only));c.restore()}
+    if(e.centre)drawPiece(c,{x:0,y:0,rot:Math.PI/P.seg,sc:P.size*e.k*.9*(1+.2*e.pv),sh:e.centre.sh,ci:0},0,Math.min(1,a+.2),1,{k:e.k,pv:0},only);
+    e.strays.forEach((p,i)=>drawPiece(c,Object.assign({},p,{x:p.x*(1+.06*e.pv),y:p.y*(1+.06*e.pv)}),i,a,1,e,only));
+    c.restore()})}
+// goo: each colour drawn small, smoothed up (a blur), then cut at a threshold so touching shapes melt into one blob
+let lowC=document.createElement('canvas'),lowX=lowC.getContext('2d'),midC=document.createElement('canvas'),midX=midC.getContext('2d',{willReadFrequently:true});
+let DRAWN=0;
+// goo mask for one colour: drawn small, smoothed up (a blur), then cut at a threshold so touching shapes melt into one blob. Returns midC or null if empty.
+function gooMask(ci){const d=2+P.goo/7,lw=Math.ceil(W/d),lh=Math.ceil(H/d),mw=Math.ceil(W/2),mh=Math.ceil(H/2);
+  if(lowC.width!==lw||lowC.height!==lh){lowC.width=lw;lowC.height=lh}if(midC.width!==mw||midC.height!==mh){midC.width=mw;midC.height=mh}
+  const pal=PALS[P.pal].c;DRAWN=0;lowX.setTransform(1/d,0,0,1/d,0,0);lowX.clearRect(0,0,W,H);scene(lowX,ci,1,'source-over');if(!DRAWN)return null;
+  midX.setTransform(1,0,0,1,0,0);midX.clearRect(0,0,mw,mh);midX.imageSmoothingEnabled=true;midX.imageSmoothingQuality='high';midX.drawImage(lowC,0,0,lw,lh,0,0,mw,mh);
+  const im=midX.getImageData(0,0,mw,mh),u=new Uint32Array(im.data.buffer);const r=parseInt(pal[ci].slice(1,3),16),g=parseInt(pal[ci].slice(3,5),16),b=parseInt(pal[ci].slice(5,7),16);
+  const lut=new Uint32Array(256);for(let v=0;v<256;v++){const t=Math.max(0,Math.min(1,(v-105)/40));lut[v]=t?((Math.round(t*255)<<24)|(b<<16)|(g<<8)|r)>>>0:0}
+  let any=false;for(let j=0;j<u.length;j++){const A=u[j]>>>24;if(A){u[j]=lut[A];any=true}}
+  if(!any)return null;midX.putImageData(im,0,0);return midC}
+function gooDraw(comp,a,passes){const pal=PALS[P.pal].c;
+  for(let ci=0;ci<pal.length;ci++){const m=gooMask(ci);if(!m)continue;
+    x.globalCompositeOperation=comp;passes.forEach(([ox,oy,pa])=>{x.globalAlpha=a*pa;x.drawImage(m,ox,oy,W,H)})}
+  x.globalAlpha=1;x.globalCompositeOperation='source-over'}
+// overprint: each ink is one solid layer (never darkens itself); where two inks cross, their mix is painted, kept no darker than the "Darkest overlap" dial
+const INK=[],tmpC=document.createElement('canvas'),tmpX=tmpC.getContext('2d');
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const lumOf=c=>.3*c[0]+.59*c[1]+.11*c[2];
+// where two inks cross: lean toward the darker ink, deepened a little toward a true multiply, then made more vivid; never darker than the dial allows
+function inkMix(c1,c2,dark){const A=hex(c1),B=hex(c2);let m;
+  if(dark)m=A.map((v,i)=>255-(255-v)*(255-B[i])/255);
+  else{const D=lumOf(A)<lumOf(B)?A:B,M=A.map((v,i)=>v*B[i]/255),t=.75-P.floor/100*.6;m=D.map((v,i)=>v+(M[i]-v)*t);
+    const av=(m[0]+m[1]+m[2])/3;m=m.map(v=>Math.max(0,Math.min(255,av+(v-av)*1.3)));
+    const lum=lumOf(m),fl=P.floor/100*150;if(lum<fl){const k=fl/Math.max(lum,8);m=m.map(v=>Math.min(255,v*k))}}
+  return`rgb(${m.map(v=>Math.round(v)).join(',')})`}
+// collects every shape of each ink into one outline (Path2D), so an ink is filled once and never darkens itself
+class PathCtx{constructor(){this.m=new DOMMatrix();this.st=[];this.paths=[];this.idx={};this.cur=null}
+  save(){this.st.push(this.m)}restore(){this.m=this.st.pop()}translate(a,b){this.m=this.m.translate(a,b)}rotate(r){this.m=this.m.rotate(r*57.29577951308232)}scale(a,b){this.m=this.m.scale(a,b)}
+  setTransform(){}clearRect(){}beginPath(){this.cur=new Path2D()}arc(x,y,r,a0,a1){this.cur.arc(x,y,r,a0,a1)}stroke(){}
+  fill(p){const ci=this.idx[this.fillStyle];if(ci==null)return;let m=this.m;if(m.a*m.d-m.b*m.c<0)m=m.multiply(this.flipM);(this.paths[ci]||(this.paths[ci]=new Path2D())).addPath(p||this.cur,m)}}
+const PC=new PathCtx();
+function overprintDraw(a,dark){const pal=PALS[P.pal].c;const used=[];
+  if(P.goo>0){ // goo needs bitmaps: one mask per ink at screen size, crossings found with canvas masks
+    if(tmpC.width!==W||tmpC.height!==H){tmpC.width=W;tmpC.height=H}
+    for(let ci=0;ci<pal.length;ci++){const m=gooMask(ci);if(!m)continue;if(!INK[ci]){const c=document.createElement('canvas');INK[ci]={c,x:c.getContext('2d')}}const L=INK[ci];if(L.c.width!==W||L.c.height!==H){L.c.width=W;L.c.height=H}
+      L.x.clearRect(0,0,W,H);L.x.drawImage(m,0,0,W,H);const ang=ci*2.4;used.push({ci,L,dx:Math.cos(ang)*P.misreg,dy:Math.sin(ang)*P.misreg})}
+    x.globalCompositeOperation='source-over';
+    used.forEach((u,n)=>{x.globalAlpha=a;x.drawImage(u.L.c,u.dx,u.dy,W,H);
+      for(let k=0;k<n;k++){const v=used[k];tmpX.globalCompositeOperation='source-over';tmpX.clearRect(0,0,W,H);tmpX.drawImage(u.L.c,u.dx,u.dy);
+        tmpX.globalCompositeOperation='destination-in';tmpX.drawImage(v.L.c,v.dx,v.dy);tmpX.globalCompositeOperation='source-in';tmpX.fillStyle=inkMix(pal[u.ci],pal[v.ci],dark);tmpX.fillRect(0,0,W,H);x.drawImage(tmpC,0,0,W,H)}});
+    x.globalAlpha=1;return}
+  PC.paths=[];PC.idx={};pal.forEach((c,i)=>PC.idx[c]=i);PC.m=new DOMMatrix();PC.st=[];scene(PC,null,1,'source-over');
+  pal.forEach((c,ci)=>{if(PC.paths[ci]){const ang=ci*2.4;used.push({ci,p:PC.paths[ci],dx:Math.cos(ang)*P.misreg,dy:Math.sin(ang)*P.misreg})}});
+  x.globalCompositeOperation='source-over';x.globalAlpha=a;
+  used.forEach((u,n)=>{x.save();x.translate(u.dx,u.dy);x.fillStyle=pal[u.ci];x.fill(u.p);x.restore();
+    for(let k=0;k<n;k++){const v=used[k];x.save();x.translate(v.dx,v.dy);x.clip(v.p);x.translate(u.dx-v.dx,u.dy-v.dy);x.fillStyle=inkMix(pal[u.ci],pal[v.ci],dark);x.fill(u.p);x.restore()}});
+  if(P.gap>0){x.strokeStyle=bgCol();x.lineWidth=P.gap;x.lineJoin='round';used.forEach(u=>{x.save();x.translate(u.dx,u.dy);x.stroke(u.p);x.restore()})}
+  x.globalAlpha=1}
+let last=performance.now();
+function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;const k=1-Math.exp(-dt*(1+P.speed/7)),dr=P.drift/100;let flash=0;
+  EMB.forEach(e=>{e.pieces.forEach((p,i)=>{p.x+=(p.t.x-p.x)*k;p.y+=(p.t.y-p.y)*k;p.rot+=(p.t.rot-p.rot)*k;p.flip=(p.flip||1)+(p.t.flip-(p.flip||1))*k;
+    if(!p.alive){p.pop=(p.pop==null?1:p.pop)-dt*(2+P.speed/10);if(p.pop<=0){p.pop=0;p.x=p.t.x=p.pending.x;p.y=p.t.y=p.pending.y;p.ci+=1;p.alive=1}}else if(p.pop!=null){p.pop=Math.min(1,p.pop+dt*(2+P.speed/10));if(p.pop>=1)p.pop=null}
+    if(dr){p.t.x+=Math.sin(n/900+i)*dr*.6*e.k;p.t.y+=Math.cos(n/1100+i*1.7)*dr*.6*e.k;p.t.rot+=dt*dr*.4*((i%2)?1:-1)}});
+    e.pv*=Math.exp(-dt*(1+P.fade/10));e.fl*=Math.exp(-dt*(2+P.fade/10));flash=Math.max(flash,e.fl/Math.sqrt(EMB.length))});
+  const bg=bgCol();x.setTransform(DPR,0,0,DPR,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);fogDraw(n);
+  const dark=parseInt(bg.slice(1,3),16)<90;
+  const a=P.alpha/100*(dark&&P.blend==='multiply'?.6:1);
+  const comp=P.blend==='normal'||P.blend==='overprint'?'source-over':(P.blend==='screen'||dark?'screen':'multiply');
+  const passes=P.misreg>0?[[-P.misreg/2,0,.6],[P.misreg/2,P.misreg/3,.6]]:[[0,0,1]];
+  if(P.blend==='overprint')overprintDraw(P.alpha/100,dark);
+  else if(P.goo>0)gooDraw(comp,a,passes);
+  else passes.forEach(([ox,oy,pa])=>{x.save();x.translate(ox,oy);scene(x,null,a*pa,comp);x.restore()});
+  x.globalCompositeOperation='source-over';
+  if(false){x.globalAlpha=1;x.fillStyle=`rgba(255,255,255,${flash*(dark?.12:.22)})`;x.fillRect(0,0,W,H)}
+  if(false){x.globalAlpha=P.grain/100;x.globalCompositeOperation=dark?'screen':'multiply';x.fillStyle=x.createPattern(grainC,'repeat');x.fillRect(0,0,W,H);x.globalAlpha=1;x.globalCompositeOperation='source-over'}
+  /* aurora + stained-glass cast removed from the frame loop (off, and they cost frame rate) */
+  {const KG=document.getElementById('kg');if(KG.width!==Math.ceil(cv.width/5)){KG.width=Math.ceil(cv.width/5);KG.height=Math.ceil(cv.height/5)}const kx=KG.getContext('2d');kx.clearRect(0,0,KG.width,KG.height);kx.drawImage(cv,0,0,KG.width,KG.height)}
+  requestAnimationFrame(frame)}
+const $=id=>document.getElementById(id);
+function chips(id,opts,key,multi,rebuild){const el=$(id);el.innerHTML='';opts.forEach(([v,n,svg])=>{const b=document.createElement('button');const on=multi?P[key].includes(v):P[key]===v;b.className='chip'+(on?' on':'');b.innerHTML=(svg||'')+n;
+  b.onclick=()=>{if(multi){const i=P[key].indexOf(v);if(i>=0){if(P[key].length>1)P[key].splice(i,1)}else P[key].push(v)}else P[key]=v;ui();if(rebuild)build(true)};el.append(b)})}
+const icon=k=>SHAPES[k]==='C'?'<svg viewBox="-1.2 -1.2 2.4 2.4"><circle r=".8" fill="currentColor"/></svg>':`<svg viewBox="-1.2 -1.2 2.4 2.4">${SHAPES[k].split('|').map(d=>`<path d="${d}" fill="currentColor" opacity=".9"/>`).join('')}</svg>`;
+function ui(){chips('shapes',Object.keys(SHAPES).map(k=>[k,SHNAME[k]+(NEWSH[k]?' ✨':''),icon(k)]),'shapes',true,true);
+  chips('echodir',[['out','Outward'],['side','Sideways'],['along','Along the piece']],'echodir');
+  chips('emblems',[[1,'One big'],[2,'Two'],[3,'Row of 3'],[4,'Grid of 4']],'emblems',false,true);
+  chips('turns',[['all','All at once'],['turns','Take turns']],'turns');
+  chips('snap',[['none','Free'],['iso','Iso grid'],['square','Square grid'],['rings','Rings']],'snap',false,true);
+  chips('centre',[['none','None'],['circle','Circle'],['hex','Hexagon'],['diamond','Diamond'],['square','Square']],'centre',false,true);
+  chips('mirror',[['mirror','Mirrored'],['rotate','Pinwheel (no mirror)']],'mirror',false,true);
+  chips('pals',Object.entries(PALS).map(([k,p])=>[k,p.n,`<span class="sw">${p.c.slice(0,5).map(c=>`<i style="background:${c}"></i>`).join('')}</span>`]),'pal');
+  chips('colorby',[['random','Random'],['shape','By shape'],['ring','By ring'],['mono','Two colours']],'colorby');
+  chips('bg',[['palette','Palette'],['paper','Paper'],['white','White'],['dark','Dark']],'bg');
+  chips('blend',[['overprint','Overprint (no black) ✨'],['multiply','Print (darken)'],['normal','Solid'],['screen','Light (brighten)']],'blend');
+  chips('shiftmode',[['slide','Slide'],['swap','Swap places'],['flip','Flip'],['turn','Turn 60°'],['pop','Pop out & in'],['colour','Colours only']],'shiftmode');
+  chips('pulsemode',[['breathe','Breathe'],['bloom','Bloom out'],['pop','Pieces pop'],['flash','Flash'],['none','None']],'pulsemode');
+  ['floor','goo','echo','echodist','count','size','vary','spread','strays','seg','zoom','alpha','gap','grain','misreg','shift','speed','pulse','fade','drift'].forEach(k=>{const el=$(k);el.value=P[k];$('v_'+k).textContent=P[k];
+    el.oninput=()=>{P[k]=+el.value;$('v_'+k).textContent=P[k];if(['count','size','vary','spread','strays','seg','zoom'].includes(k))build(true)}})}
+$('toggle').onclick=()=>{$('panel').classList.toggle('hide');$('toggle').textContent=$('panel').classList.contains('hide')?'Show dials':'Hide dials'};
+/* (user 23:21) the kaleidoscope no longer reacts to a stray tap - only the buddies move it; the screen is for twisting (and the centre reshuffle) */
+$('relayout').onclick=()=>build();
+$('riff').onclick=()=>{const R=Math.random,j=(v,a,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(v+(R()-.5)*a)));P.seg=j(P.seg,4,2,12);P.count=j(P.count,6,1,30);P.size=j(P.size,30,15,140);P.vary=j(P.vary,40,0,100);P.spread=j(P.spread,30,10,100);
+  if(R()<.5){const all=Object.keys(SHAPES);const add=all[Math.floor(R()*all.length)];if(!P.shapes.includes(add))P.shapes.push(add);if(P.shapes.length>3)P.shapes.shift()}
+  if(R()<.3)P.snap=['none','iso','rings','square'][Math.floor(R()*4)];if(R()<.25)P.centre=['none','circle','hex','diamond'][Math.floor(R()*4)];if(R()<.25){const ks=Object.keys(PALS);P.pal=ks[Math.floor(R()*ks.length)]}
+  if(R()<.3)P.goo=R()<.5?0:Math.round(20+R()*60);if(R()<.3)P.echo=Math.floor(R()*3);if(R()<.2)P.emblems=[1,3,4][Math.floor(R()*3)];
+  if(R()<.3)P.shiftmode=['slide','swap','flip','turn','pop','colour'][Math.floor(R()*6)];ui();build()};
+const KEEP=FAVS.map(clone);
+function favChip(s,i,name){const b=document.createElement('button');b.className='chip';b.textContent='💗 '+(name||('Kept '+(i+1)));b.onclick=()=>{P=full(s);ui();build()};$('saved').append(b)}
+KEEP.forEach((s,i)=>favChip(s,i,FAVNAME[i]));
+$('keep').onclick=()=>{const s=clone(P);KEEP.push(s);favChip(s,KEEP.length-1,'New '+(KEEP.length-FAVS.length))};
+$('copy').onclick=async()=>{const t=JSON.stringify(KEEP.slice(FAVS.length).length?KEEP.slice(FAVS.length):P);$('out').style.display='block';$('out').value=t;$('out').select();try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied! ✓'}catch(e){$('copy').textContent='Select & copy below'}setTimeout(()=>$('copy').textContent='Copy settings',2000)};
+let ac,beatT=null;function snd(i){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(earOut(ac));
+  if(i===0){o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.25);g.gain.setValueAtTime(.8,t);g.gain.exponentialRampToValueAtTime(.001,t+.3)}
+  else{o.type='triangle';o.frequency.value=[0,880,1320,660][i];g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.12)}o.start(t);o.stop(t+.35)}catch(e){}}
+$('beat').onclick=()=>{if(beatT){clearInterval(beatT);beatT=null;$('beat').textContent='▶ Beat';return}let s=0;const pat=[1,0,.5,0,1,.4,.5,.3];
+  beatT=setInterval(()=>{const v=pat[s%8];if(v){snd(s%4===0?0:1+(s%3));hit(v)}s++},230);$('beat').textContent='■ Stop'};
+
+
+const PALOPT={
+ A:{n:'Indigo night + warm gold',sky:['#0A0B1E','#141738','#1D2150','#080914'],fog:['60,70,150','50,58,130','80,90,170','40,46,110'],halo:'110,120,230',c:['#FFC24A','#FF8A3D','#FFE08A','#F25C3B','#FFB0A0','#FFF3D0']},
+ B:{n:'Deep teal + hot pink/violet',sky:['#04161A','#08262C','#0E363C','#030E10'],fog:['30,110,110','24,90,96','40,130,128','18,70,76'],halo:'60,180,170',c:['#FF4FA3','#C04CFF','#FF8AC8','#7A5CFF','#FFC0E4','#FF2E6E']},
+ D:{n:'Popcorn on purple',sky:['#04030C','#080618','#0E0A22','#120C2A'],fog:['110,60,190','90,48,160','130,80,210','70,36,130'],halo:'170,120,255',c:['#FFF4D6','#FFE07A','#F2B233','#E39B3C','#FFFDF5','#F7D08A']},   // user 22:26: popcorn against purple
+ C:{n:'Plum black + mint/cyan/lime',sky:['#140A1A','#22102C','#2E163A','#0B0610'],fog:['110,50,120','90,40,104','130,60,140','70,30,84'],halo:'170,90,190',c:['#4DFFD2','#3FD0FF','#B6FF5C','#9AF0FF','#E4FFB0','#23B8A8']}};
+const PSEL=PALOPT[(new URLSearchParams(location.search).get('pal')||'D').toUpperCase()]||PALOPT.A;
+// ---- Drums world: the kaleidoscope floats alone in deep slate-teal fog (Narita skies); every hit sends a shockwave through the fog layers
+const FG=document.getElementById('fog'),fx=FG.getContext('2d');let FW,FH,FOG=[],WAVES=[];
+function fogFit(){FW=innerWidth;FH=innerHeight;FG.width=Math.ceil(FW/4);FG.height=Math.ceil(FH/4);   // quarter-res: fog is soft anyway, cheap on iPad
+  FOG=[];const L=[[.30,PSEL.fog[0],.05],[.45,PSEL.fog[1],.09],[.62,PSEL.fog[2],.14],[.80,PSEL.fog[3],.2]];   // [depth y, colour, drift speed]
+  L.forEach(([y,c,s],li)=>{for(let k=0;k<7;k++)FOG.push({y,c,s,li,x:Math.random(),w:.35+Math.random()*.4,h:.07+li*.025,a:.10+li*.05})})}
+
+// OSCILLOSCOPE BLOOM (user 22:41): the centre circle keeps its colour; each hit sends out a closed scope trace in the SHAPE OF
+// THAT SOUND (kick = big smooth lobes, snare = jagged noise, toms = mid ripples, hats/claps = fine fizz), rippling outward from
+// the core in the buddy's colour, rotated by a random 15-30 degrees left or right so the same hit never flashes the same shape.
+const OC=document.getElementById('osc'),ox=OC.getContext('2d');let OSC=[];
+const VOICE=[[[3,1],[6,.2]],[[9,.45],[15,.3]],[[5,.7],[9,.25]],[[18,.3],[25,.2]],[[4,1],[8,.25]],[[11,.4],[17,.28]],[[6,.7],[10,.25]],[[20,.28],[27,.2]]];   // mix (user 22:46: 'they don't all have to be blobs'): kicks+toms blob, snares/claps pointier, hats a fine small fizz   // gentler (user 22:46: 'spiking too much') - wobbly lobes, no needles
+function oscFire(i,st){const dir=Math.random()<.5?-1:1,rot=dir*(15+Math.random()*15)*Math.PI/180;
+  let col=BD.BUD[i][0];try{const K=document.getElementById('c'),d=K.getContext('2d').getImageData(Math.floor(K.width/2)-1,Math.floor(K.height/2)-1,3,3).data;let r=0,g=0,bb=0,n=0;for(let q=0;q<d.length;q+=4)if(d[q+3]>40){r+=d[q];g+=d[q+1];bb+=d[q+2];n++}if(n)col=`rgb(${Math.round(r/n)},${Math.round(g/n)},${Math.round(bb/n)})`}catch(e){}   // same colour as the centre dot (user 22:43)
+  OSC.push({t:performance.now(),i,st,rot:(OSC.length?OSC[OSC.length-1].rot:0)+rot,col,ph:Math.random()*6.28});if(OSC.length>8)OSC.shift()}
+function oscDraw(now){const dpr=Math.min(2,devicePixelRatio||1),w=innerWidth,h=H;if(OC.width!==Math.round(w*dpr)){OC.width=Math.round(w*dpr);OC.height=Math.round(h*dpr)}
+  ox.setTransform(dpr,0,0,dpr,0,0);ox.clearRect(0,0,w,h);const cx=w/2,cy=h/2,R0=Math.min(w,h)*.06,RMAX=Math.min(w,h)*.48;
+  OSC=OSC.filter(o=>now-o.t<1000);if(!OSC.length)return;const o=OSC[OSC.length-1];
+  // PAINT DROP (user 22:44): the centre dot ITSELF - the same flat colour, filled - splats out in its sound's shape on the hit
+  // ("dum"), then springs back and settles into the dot. One solid shape that modulates; never an outline, never a new thing.
+  const tt=Math.max(0,(now-o.t)/1000),spring=Math.exp(-tt*4.5)*Math.cos(tt*11),r=R0*.4*(1+3.2*(.5+.5*o.st)*Math.max(-.25,spring)),amp=R0*.4*1.3*(.5+.5*o.st)*Math.exp(-tt*5);
+  ox.beginPath();for(let k=0;k<=180;k++){const th=k/180*2*Math.PI;let v=0;for(const [f,m] of VOICE[o.i])v+=m*Math.sin(f*th+o.ph);
+    const rr=Math.max(R0*.2,r+amp*v/1.4),x=cx+Math.cos(th+o.rot)*rr,y=cy+Math.sin(th+o.rot)*rr;k?ox.lineTo(x,y):ox.moveTo(x,y)}
+  ox.closePath();ox.fillStyle=o.col;ox.globalAlpha=1;ox.fill();
+  ox.globalAlpha=1}
+function shock(st,col){/* fog ripple removed (user 22:49): it pulled the eye off the kaleidoscope */
+  // STRONGER PULSE FROM THE CORE (user 22:39): the centre circle orients the eye, so every hit bursts out of it
+  const C=null;if(C){C.style.setProperty('--cc',`rgb(${col})`);C.getAnimations().forEach(a=>a.cancel());
+    C.animate([{opacity:Math.min(1,.55+.5*st),transform:'scale(.6)'},{opacity:.0,transform:`scale(${1.6+1.4*st})`}],{duration:520,easing:'cubic-bezier(.2,.7,.3,1)'})}}
+function fogDraw(now){oscDraw(now);const w=FG.width,h=FG.height,cy=H*.5/4;fx.setTransform(1,0,0,1,0,0);
+  const g=fx.createLinearGradient(0,0,0,h);g.addColorStop(0,PSEL.sky[0]);g.addColorStop(.45,PSEL.sky[1]);g.addColorStop(.62,PSEL.sky[2]);g.addColorStop(1,PSEL.sky[3]);fx.fillStyle=g;fx.fillRect(0,0,w,h);
+  // halo the kaleidoscope sits in
+  const hg=fx.createRadialGradient(w/2,cy,0,w/2,cy,h*.45);hg.addColorStop(0,`rgba(${PSEL.halo},.22)`);hg.addColorStop(1,`rgba(${PSEL.halo},0)`);fx.fillStyle=hg;fx.fillRect(0,0,w,h);
+  // (22:47) the quick Narita sky read as 'busted' (three lines + a fade, broken pixels at the buddies) - removed until it is designed from the real Narita refs
+  WAVES=WAVES.filter(v=>now-v.t<1600&&now>=v.t);
+  // SPACE (user 22:53): no fog bands - a deep sky with pixel stars that twinkle; the aurora below fades up into them
+  if(!window.STARS){STARS=[];for(let k=0;k<160;k++)STARS.push({x:Math.random(),y:Math.random()*.95,s:Math.random(),p:Math.random()*6.28})}
+  for(const s of STARS){const tw=.45+.55*Math.sin(now/900*(0.6+s.s)+s.p);fx.fillStyle=`rgba(255,${230+Math.round(25*s.s)},${210+Math.round(45*s.s)},${(.25+.6*s.s)*tw})`;fx.fillRect(Math.round(s.x*w),Math.round(s.y*h),s.s>.85?2:1,s.s>.85?2:1)}
+  // the shockwave ring itself, faint, so you can see it pass through the fog
+  // the hit ripple (user 22:31: no thin line, no oval): a soft round band of the buddy's light rolling out through the fog
+  WAVES.forEach(v=>{const a=Math.max(0,(now-v.t)/1600),r=a*h*1.1,bw=h*.08+a*h*.06;if(r<1)return;
+    const rg=fx.createRadialGradient(w/2,cy,Math.max(0,r-bw),w/2,cy,r+bw);rg.addColorStop(0,`rgba(${v.col},0)`);rg.addColorStop(.5,`rgba(${v.col},${(1-a)*.22*v.st})`);rg.addColorStop(1,`rgba(${v.col},0)`);
+    fx.globalCompositeOperation='lighter';fx.fillStyle=rg;fx.fillRect(0,0,w,h);fx.globalCompositeOperation='source-over'})}
+// ---- pads: the app's four buddies + four more voices, kid-sized
+// THE PADS ARE THE BUDDIES (user 22:19/22:24): the app's real eight buddies, one drum each. On a hit they make the SAME face
+// Beats uses on contact (squeeze eyes + O mouth) and squash, then settle back to their own face.
+const BD={"BUD": [["#8B7FE8", "arcs", "grin"], ["#2FB6A8", "round", "smile"], ["#F07B4F", "winkR", "tongue"], ["#E8679A", "up", "o"], ["#5DA9E9", "half", "smirk"], ["#8CC63F", "big", "laugh"], ["#F2B233", "stars", "grin"], ["#A56BD6", "cur", "w"]], "EY": {"squeeze": "<path d=\"M-44 -6 l22 12 l-22 12\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M44 -6 l-22 12 l22 12\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "arcs": "<path d=\"M-46 8 q14-18 28 0\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M18 8 q14-18 28 0\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "cur": "<ellipse cx=\"-4\" cy=\"2\" rx=\"10\" ry=\"18\" fill=\"#F6D3A1\"/><ellipse cx=\"54\" cy=\"2\" rx=\"11\" ry=\"19\" fill=\"#F6D3A1\"/>", "winkR": "<ellipse cx=\"-32\" cy=\"4\" rx=\"12\" ry=\"15\" fill=\"#F6D3A1\"/><path d=\"M44 -6 l-22 12 l22 12\" stroke=\"#F6D3A1\" stroke-width=\"9\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "stars": "<path transform=\"translate(-32 4) scale(1.25)\" d=\"M0 -16 Q3 -3 16 0 Q3 3 0 16 Q-3 3 -16 0 Q-3 -3 0 -16z\" fill=\"#F6D3A1\"/><path transform=\"translate(32 4) scale(1.25)\" d=\"M0 -16 Q3 -3 16 0 Q3 3 0 16 Q-3 3 -16 0 Q-3 -3 0 -16z\" fill=\"#F6D3A1\"/>", "round": "<ellipse cx=\"-32\" cy=\"4\" rx=\"12\" ry=\"15\" fill=\"#F6D3A1\"/><ellipse cx=\"32\" cy=\"4\" rx=\"12\" ry=\"15\" fill=\"#F6D3A1\"/>", "half": "<path d=\"M-45 4 h26 q0 17 -13 17 q-13 0 -13 -17z\" fill=\"#F6D3A1\"/><path d=\"M19 4 h26 q0 17 -13 17 q-13 0 -13 -17z\" fill=\"#F6D3A1\"/>", "big": "<ellipse cx=\"-32\" cy=\"2\" rx=\"17\" ry=\"22\" fill=\"#F6D3A1\"/><ellipse cx=\"32\" cy=\"2\" rx=\"17\" ry=\"22\" fill=\"#F6D3A1\"/>", "up": "<ellipse cx=\"-26\" cy=\"-6\" rx=\"11\" ry=\"14\" fill=\"#F6D3A1\"/><ellipse cx=\"38\" cy=\"-6\" rx=\"11\" ry=\"14\" fill=\"#F6D3A1\"/>"}, "MO": {"O": "<ellipse cx=\"0\" cy=\"38\" rx=\"11\" ry=\"13\" fill=\"#F6D3A1\"/><ellipse cx=\"0\" cy=\"44\" rx=\"6\" ry=\"4\" fill=\"#1E1D20\"/>", "w": "<path d=\"M-10 34 q5 6 10 0 q5 6 10 0\" stroke=\"#F6D3A1\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "tongue": "<path d=\"M-14 30 q14 10 28 0\" stroke=\"#F6D3A1\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M-6 35 v6 q0 9 6 9 q6 0 6 -9 v-6z\" fill=\"#F6D3A1\"/><path d=\"M0 39 v6\" stroke=\"#1E1D20\" stroke-width=\"2.5\" stroke-linecap=\"round\"/>", "grin": "<path d=\"M-16 28 h32 q0 20 -16 20 q-16 0 -16 -20z\" fill=\"#F6D3A1\"/><path d=\"M-8 41 q8-6 16 0 q-8 7 -16 0z\" fill=\"#1E1D20\"/>", "smile": "<path d=\"M-10 32 q10 9 20 0\" stroke=\"#F6D3A1\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "laugh": "<path d=\"M-22 26 h44 q0 30 -22 30 q-22 0 -22 -30z\" fill=\"#F6D3A1\"/><path d=\"M-12 45 q12-9 24 0 q-12 10 -24 0z\" fill=\"#1E1D20\"/>", "o": "<ellipse cx=\"0\" cy=\"36\" rx=\"7\" ry=\"8\" fill=\"#F6D3A1\"/>", "smirk": "<path d=\"M-12 34 q12 8 22 -4\" stroke=\"#F6D3A1\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"}};
+function budSVG(i,ek,mk,lit){const [c,e0,m0]=BD.BUD[i];let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-88 -88 176 176"><g fill="#1E1D20" stroke="${c}" stroke-width="13"><rect x="-80" y="-80" width="160" height="160" rx="44"/></g><g fill="${c}" fill-opacity=".32"><rect x="-80" y="-80" width="160" height="160" rx="44"/></g><g transform="translate(0 -6) scale(1.12)">${lit?BD.EY[ek||e0].replace(/#1E1D20/gi,'#FFFFFF'):BD.EY[ek||e0]}${lit?BD.MO[mk||m0].replace(/#1E1D20/gi,'#FFFFFF'):BD.MO[mk||m0]}</g></svg>`;if(lit){s=s.replace('<g fill="#1E1D20" stroke="'+c+'" stroke-width="13">','<g fill="'+c+'" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="13">').replace('fill-opacity=".32"','fill-opacity=".0"').replace(/#F6D3A1/g,'#FFFFFF').replace('<g transform="translate(0 -6) scale(1.12)">','<defs><filter id="lg" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g transform="translate(0 -6) scale(1.12)" filter="url(#lg)">')}/* white light pours out of the eyes and mouth (user 22:56) */return 'data:image/svg+xml;utf8,'+encodeURIComponent(s)}   // lit: the FACE gets brighter on a hit (user 22:55)
+const PADS=BD.BUD.map((b,i)=>[b[0],i]);
+function drum(i){/* (user 10:33) in the app the drums play the BUDDIES' own recorded sounds */try{if(parent!==window&&parent.eval('S').pads.length){const n=parent.eval('S').pads.length;parent.ac();parent.hit(i%n);return}}catch(e){}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime,g=ac.createGain();g.connect(earOut(ac));
+  if(i===0||i===4){const o=ac.createOscillator();o.connect(g);o.frequency.setValueAtTime(i?110:150,t);o.frequency.exponentialRampToValueAtTime(40,t+.3);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4);return}
+  if(i===2||i===6){const o=ac.createOscillator();o.type='triangle';o.connect(g);o.frequency.setValueAtTime(i===2?260:180,t);o.frequency.exponentialRampToValueAtTime(i===2?120:80,t+.25);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.start(t);o.stop(t+.35);return}
+  const n=ac.createBufferSource(),buf=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate),d=buf.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1;n.buffer=buf;
+  const f=ac.createBiquadFilter();f.type=i===1||i===5?'bandpass':'highpass';f.frequency.value=i===1?1800:i===5?1100:i===3?7000:5000;n.connect(f);f.connect(g);
+  const len=i===1||i===5?.2:i===3?.06:.14;g.gain.setValueAtTime(i===3?.35:.6,t);g.gain.exponentialRampToValueAtTime(.001,t+len);n.start(t);n.stop(t+len+.02)}catch(e){}}
+const STR=[1,.7,.85,.4,.9,.65,.75,.5];
+const padsEl=document.getElementById('pads');
+PADS.forEach(([c,i])=>{const el=document.createElement('button');el.className='pad';el.style.setProperty('--c',c);el.innerHTML=`<i class="bl"></i><img src="${budSVG(i)}" alt=""><img class="sq" src="${budSVG(i,'squeeze','O',true)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none">`;let to;
+  const go=e=>{e.preventDefault();drum(i);hit(STR[i]);oscFire(i,STR[i]);shock(STR[i],[[150,140,255],[80,220,200],[255,150,110],[255,130,180]][i%4].join(','));el.classList.add('down');document.getElementById('lab').style.opacity=0;const im=el.querySelector('img');
+    // THE CLOUD LIGHTS UP in the colour you punch, around that buddy (user 23:15), then fades
+    {const G=document.getElementById('cglow'),r0=el.getBoundingClientRect(),gr=G.getBoundingClientRect(),xp=((r0.left+r0.width/2)/innerWidth*100).toFixed(1),yp=((r0.top+r0.height/2-gr.top)/gr.height*100).toFixed(1);   /* centred AT the buddy you hit (user 23:15), falling off with distance */
+     G.style.background=`radial-gradient(circle at ${xp}% ${yp}%,${c} 0,${c}cc 12%,${c}55 28%,transparent 48%)`;G.getAnimations().forEach(a=>a.cancel());G.animate([{opacity:1},{opacity:.85,offset:.2},{opacity:0}],{duration:900,easing:'ease-out',fill:'forwards'})}
+    // RAINBOW TUBE EDGE (user 23:05-06): a beam of the buddy's light shoots up from it and splashes into Record's rainbow tube
+    // right above, lighting that stretch in the buddy's colour and spreading along it.
+    /* beam + flare removed (user 23:11) */
+    // RIPPLE SHAKE (user 23:01: everything is a ripple): the hit buddy pulses; every other buddy gets a little shove AWAY from it,
+    // arriving later the farther away it is. Only the pictures move - the touch areas stay put.
+    {const r0=el.getBoundingClientRect(),x0=r0.left+r0.width/2,y0=r0.top+r0.height/2;
+     [...padsEl.children].forEach(o2=>{if(o2===el)return;const r=o2.getBoundingClientRect(),dx=r.left+r.width/2-x0,dy=r.top+r.height/2-y0,dist=Math.hypot(dx,dy)||1,ux=dx/dist,uy=dy/dist,amp=Math.max(1,3.5-dist/120)*(.6+.4*STR[i]),dl=dist*.35;   /* much subtler (user 23:03: too much, like cranking a gumball machine) */
+       const im2=o2.querySelector('img');im2.animate([{transform:'translate(0,0)'},{transform:`translate(${ux*amp}px,${uy*amp}px)`,offset:.3},{transform:'translate(0,0)'}],{duration:300,delay:dl,easing:'ease-out'})})}{const q=el.querySelector('.sq');if(q){q.style.opacity=1;im.style.opacity=0}}
+    // DRUM-PAD BLOOM (user 22:50: was binary on/off): an instant white-hot flash that blooms out and decays through the buddy's colour
+    const t0=performance.now();cancelAnimationFrame(el._bl);el.style.zIndex=5;const step=()=>{const k=Math.min(1,(performance.now()-t0)/720),e=1-Math.pow(1-k,3),f=1-e;   // 1 -> 0
+      const white=Math.max(0,1-k*4);
+      const bl=el.querySelector('.bl');if(bl){bl.style.opacity=(.95*f).toFixed(3);bl.style.transform=`scale(${(.7+.5*e).toFixed(3)})`}
+      if(k<1)el._bl=requestAnimationFrame(step);else{if(bl)bl.style.opacity=0;el.style.zIndex=''}};step();clearTimeout(to);to=setTimeout(()=>{{const q=el.querySelector('.sq');if(q){q.style.opacity=0;im.style.opacity=''}}el.classList.remove('down')},350)};
+  el.addEventListener('pointerdown',go);padsEl.appendChild(el)});
+window.__tap=i=>padsEl.children[i].dispatchEvent(new PointerEvent('pointerdown'));
+Object.assign(SHAPES,{ring:'M0.500,0 A0.5,0.5 0 1 1 -0.500,0 A0.5,0.5 0 1 1 0.500,0Z M0.270,0 A0.27,0.27 0 1 0 -0.270,0 A0.27,0.27 0 1 0 0.270,0Z',pebble:'M.5,0 A.5,.34 0 1 1 -.5,0 A.5,.34 0 1 1 .5,0Z',blob:'M0.485,0.000 L0.505,0.066 L0.500,0.134 L0.473,0.196 L0.430,0.248 L0.380,0.292 L0.330,0.330 L0.280,0.365 L0.229,0.397 L0.175,0.423 L0.117,0.438 L0.058,0.438 L0.000,0.426 L-0.054,0.408 L-0.105,0.391 L-0.157,0.380 L-0.217,0.375 L-0.284,0.370 L-0.355,0.355 L-0.420,0.322 L-0.468,0.270 L-0.490,0.203 L-0.487,0.131 L-0.465,0.061 L-0.435,0.000 L-0.407,-0.054 L-0.389,-0.104 L-0.377,-0.156 L-0.367,-0.212 L-0.350,-0.268 L-0.321,-0.321 L-0.280,-0.365 L-0.231,-0.400 L-0.177,-0.427 L-0.121,-0.451 L-0.062,-0.474 L-0.000,-0.494 L0.066,-0.504 L0.133,-0.498 L0.195,-0.470 L0.243,-0.421 L0.276,-0.360 L0.296,-0.296 L0.310,-0.238 L0.329,-0.190 L0.360,-0.149 L0.401,-0.108 L0.447,-0.059Z',cloud:'M0.380,0.000 A.17,.17 0 0 1 0.190,0.329 A.17,.17 0 0 1 -0.190,0.329 A.17,.17 0 0 1 -0.380,0.000 A.17,.17 0 0 1 -0.190,-0.329 A.17,.17 0 0 1 0.190,-0.329 A.17,.17 0 0 1 0.380,-0.000Z'});Object.assign(SHAPES,{egg:'M0,-.5 C.3,-.5 .4,-.05 .4,.15 C.4,.38 .22,.5 0,.5 C-.22,.5 -.4,.38 -.4,.15 C-.4,-.05 -.3,-.5 0,-.5Z',bean:'M-.2,-.36 C.1,-.5 .5,-.3 .46,.05 C.42,.42 .05,.5 -.22,.36 C-.42,.26 -.3,.12 -.12,.06 C.02,0 -.05,-.1 -.28,-.14 C-.5,-.2 -.42,-.28 -.2,-.36Z',berries:'M.5,0 A.18,.18 0 1 1 .14,0 A.18,.18 0 1 1 .5,0Z M-.14,0 A.18,.18 0 1 1 -.5,0 A.18,.18 0 1 1 -.14,0Z M.18,-.34 A.18,.18 0 1 1 -.18,-.34 A.18,.18 0 1 1 .18,-.34Z'});Object.assign(SHNAME,{ring:'Ring',pebble:'Pebble',blob:'Blob',cloud:'Cloud',egg:'Egg',bean:'Bean',berries:'Berries'});   // truly round shapes (user 22:37)
+Object.assign(PALS,{popcorn:{n:'🍿 Popcorn',bg:'#22104A',c:['#FFD000','#FFB000','#FF8A00','#FFE600','#FF6A00','#FFC400']},gold:{n:'Indigo gold',bg:'#141738',c:PALOPT.A.c},tpink:{n:'Hot pink',bg:'#08262C',c:PALOPT.B.c},mint:{n:'Mint lime',bg:'#22102C',c:PALOPT.C.c},
+  // DARK-MODE PALETTES (user 22:29: none of the old ones were built for a dark ground) - bright, light-giving colours
+  jewel:{n:'💎 Jewel (not neon)',bg:'#140A2A',c:['#1FD17A','#3F7BFF','#FFC433','#FF5A2A','#FF2E9A','#1FE0D0']},   // lifted (22:31: 'dark on dark')
+  narita:{n:'🗡 Narita',bg:'#07040C',c:['#FF2E88','#E0203E','#FFB21E','#2FE3FF','#FF6A2A','#FFE9C8']},   // user 22:30: neon reads as cotton candy and fades together - deep jewel tones with real value contrast
+  arcade:{n:'🌙 Neon arcade',bg:'#0A0A18',c:['#00E5FF','#FF1FCB','#FFE600','#39FF14','#FF6A00','#7A3CFF']},
+  synth:{n:'🌙 Synthwave',bg:'#120A24',c:['#FF1F8E','#FF7A00','#FFD000','#00D4FF','#9B30FF','#FF3355']},
+  ember:{n:'🌙 Ember',bg:'#140A0A',c:['#FF4500','#FF9500','#FFD000','#FF1A1A','#FF6A00','#E0006E']},
+  aurora:{n:'🌙 Aurora',bg:'#06141A',c:['#00FFA3','#00C8FF','#7B2BFF','#A8FF00','#00FFE0','#FF2BD6']},
+  ice:{n:'🌙 Ice',bg:'#0A1020',c:['#00B4FF','#0066FF','#00F0FF','#6A3CFF','#33DDFF','#B000FF']},
+  sherbet:{n:'🌙 Sherbet',bg:'#1A0E20',c:['#FF2E93','#FF8C00','#00E676','#00A8FF','#FFE000','#C51CFF']}});P.pal='narita';P.count=10;P.zoom=112;P.blend='screen';P.alpha=90;   // light-mixing (user 22:30): overlaps make NEW colours on dark instead of fading together   // full-strength ink on dark (user 22:29: 'all kind of pale')P.count=18;P.size=26;
+fit();ui();build();requestAnimationFrame(frame);
+
+// TAP THE CENTRE (user 22:36): reshuffle into a new pairing of ONE ROUND + ONE SHARP shape, with a fresh layout, so there's
+// always something new to find. The pad hits still just kick the current pattern.
+const SOFT=['circle','capsule','ring','pebble','blob','cloud','egg','bean','berries'],SHARP=['quarter','drop','petal','half','diamond','tri','square','kite','hex','cube'];   // chevron out: fangs (user 22:37, kites are fine)   // user 22:37: only circle and capsule are truly soft
+function shuffleShapes(){const s=SOFT[Math.floor(Math.random()*SOFT.length)],k=SHARP[Math.floor(Math.random()*SHARP.length)];P.shapes=[s,k];build();try{ui()}catch(e){}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;[660,880,1320].forEach((f,j)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(earOut(ac));g.gain.setValueAtTime(.0001,t+j*.06);g.gain.exponentialRampToValueAtTime(.18,t+j*.06+.01);g.gain.exponentialRampToValueAtTime(.001,t+j*.06+.25);o.start(t+j*.06);o.stop(t+j*.06+.3)})}catch(e){}
+  hit(1);shock(1,'255,240,200');const L=document.getElementById('lab');L.textContent=(SHNAME[s]+' + '+SHNAME[k]+'!').toUpperCase();L.style.opacity=1;L.classList.remove('pop');void L.offsetWidth;L.classList.add('pop');clearTimeout(L._t);L._t=setTimeout(()=>L.style.opacity=0,1400)}
+// TWO-FINGER TWIST = ANOTHER FOLD (user 22:39): put two fingers on the kaleidoscope and turn like a jar lid; every notch of
+// the twist steps the mirror count (4 -> 6 -> 8 -> 10 -> 12 and back) so it snaps into a new snowflake. A single quick tap in
+// the centre still reshuffles the shapes.
+const FOLDS=[3,4,6,8,10,12],TOUCH=new Map();let twistA0=null,twistAcc=0,twisted=false;
+const KC=document.getElementById('c');
+function angOf(){const [a,b]=[...TOUCH.values()];return Math.atan2(b.y-a.y,b.x-a.x)}
+function setFold(dir){let i=FOLDS.indexOf(P.seg);if(i<0)i=0;i=Math.max(0,Math.min(FOLDS.length-1,i+dir));if(FOLDS[i]===P.seg)return;P.seg=FOLDS[i];EMB.forEach(e=>{e.pv=2.5});   /* each fold PULSES the same shape (breathes out and back) - no new layout */   /* (user 22:56) the twist only re-folds the shape the beats made - no rebuild, no kick, so untwisting gives the same shape back */
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.setValueAtTime(dir>0?520:390,t);o.frequency.exponentialRampToValueAtTime(dir>0?780:260,t+.08);o.connect(g);g.connect(earOut(ac));g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.start(t);o.stop(t+.14)}catch(e){}
+  const L=document.getElementById('lab');L.textContent=['','','','TRI-FOLD!','QUAD!','','HEX!','','8-WAY!','','10-WAY!!','','12-WAY!!!'][P.seg]||(P.seg+'-WAY!');L.style.opacity=1;L.classList.remove('pop');void L.offsetWidth;L.classList.add('pop');clearTimeout(L._t);L._t=setTimeout(()=>L.style.opacity=0,900)}
+KC.addEventListener('pointerdown',e=>{e.preventDefault();TOUCH.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now(),x0:e.clientX,y0:e.clientY});
+  if(TOUCH.size===2){twistA0=angOf();twistAcc=0;twisted=true}});
+KC.addEventListener('pointermove',e=>{const p=TOUCH.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
+  if(TOUCH.size===2&&twistA0!=null){let a=angOf(),d=a-twistA0;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;twistA0=a;twistAcc+=d;window.TWR=(window.TWR||0)+d*.6;   /* the shape turns with your fingers (user 23:00: it was a slideshow) */
+    const NOTCH=.45;while(twistAcc>NOTCH){twistAcc-=NOTCH;setFold(1)}while(twistAcc<-NOTCH){twistAcc+=NOTCH;setFold(-1)}}});
+// SNAP (user 23:02): when you let go of a twist, the shape eases to the nearest good angle (a mirror line straight up) and pulses
+function snapTwist(){const step=Math.PI/P.seg,from=window.TWR||0,to=Math.round(from/step)*step,t0=performance.now();
+  const go=()=>{const k=Math.min(1,(performance.now()-t0)/260),e=1-Math.pow(1-k,3);window.TWR=from+(to-from)*e;if(k<1)requestAnimationFrame(go);else{window.TWR=to;EMB.forEach(m=>{m.pv=2.5})}};go()}
+function up(e){const p=TOUCH.get(e.pointerId);const wasTwist=TOUCH.size===2&&twistA0!=null;TOUCH.delete(e.pointerId);if(TOUCH.size<2)twistA0=null;if(wasTwist)snapTwist();
+  if(p&&!twisted&&performance.now()-p.t<350&&Math.hypot(p.x-p.x0,p.y-p.y0)<20){const r=KC.getBoundingClientRect(),dx=p.x-(r.left+r.width/2),dy=p.y-(r.top+r.height/2);
+    if(Math.hypot(dx,dy)<Math.min(r.width,r.height)*.05)shuffleShapes()   /* reshuffle zone = about twice the centre dot (user 23:21); anywhere else is for twisting */}
+  if(TOUCH.size===0)twisted=false}
+['pointerup','pointercancel','pointerleave'].forEach(ev=>KC.addEventListener(ev,up));
+window.__fold=setFold;window.__snap=snapTwist;window.__twist=d=>{window.TWR=(window.TWR||0)+d};
+window.__shuffle=shuffleShapes;
+
+// CLOUD BANK from Narita ref nb-09: big uneven billows, flat two-tone shading (pale top, mint-teal shade), a darker back
+// layer for depth, drawn chunky on the pixel grid (quarter size). Drawn once; costs nothing per frame.
+function drawCloud(){const C=document.getElementById('cloud');if(!C)return;const r=C.getBoundingClientRect(),w=Math.max(40,Math.round(r.width/4)),h=Math.max(20,Math.round(r.height/4));C.width=w;C.height=h;const g=C.getContext('2d');
+  let s=7;const rnd=()=>((s=(s*9301+49297)%233280)/233280);const top=h*.22;
+  const layer=(y0,rmin,rmax,shade,lit,hl)=>{const puffs=[];let x=-rmax*.5;while(x<w+rmax){const rr=rmin+rnd()*(rmax-rmin);puffs.push([x,y0+rnd()*rr*.5,rr]);x+=rr*(1.1+rnd()*.5)}
+    g.fillStyle=shade;puffs.forEach(([x,y,r])=>{g.beginPath();g.arc(x,y,r,0,7);g.fill()});g.fillRect(0,y0,w,h);
+    g.fillStyle=lit;puffs.forEach(([x,y,r])=>{g.beginPath();g.arc(x-r*.18,y-r*.2,r*.82,0,7);g.fill()});
+    g.fillStyle=hl;puffs.forEach(([x,y,r])=>{g.beginPath();g.arc(x-r*.35,y-r*.42,r*.42,0,7);g.fill()})};
+  g.clearRect(0,0,w,h);
+  layer(top+h*.02,h*.16,h*.26,'#2E6E73','#4F9C97','#6FBFAF');          // back bank: deeper teal
+  layer(top+h*.2,h*.14,h*.24,'#7FBFAE','#BFE8D6','#EFFFF6');
+  const u=C.toDataURL(),G=document.getElementById('cglow');if(G){G.style.webkitMaskImage=G.style.maskImage=`url(${u})`}}          // front bank: pale mint-white tops so the buddies pop
+addEventListener('resize',drawCloud);setTimeout(drawCloud,50);
+
+// PAUSE (approved Piano pattern, 09:53-10:00): two soft cream bars in the very top-right corner, finger-sized tap area;
+// the paused panel slides up over the buddies (fingers have left them), art above stays at full brightness.
+document.getElementById('pz').onclick=()=>{document.getElementById('pmenu').classList.add('on')};
+document.getElementById('pcont').onclick=()=>{document.getElementById('pmenu').classList.remove('on')};
+if(!/dials/.test(location.search))document.getElementById('dialsBtn').style.display='none';   // DIALS is a testing tool only
+document.getElementById('dialsBtn').onclick=()=>document.getElementById('panel').classList.toggle('hide');   // user 22:27: tune the kaleidoscope right here with the same dials
+
+</script><style>@keyframes smW{0%,100%{transform:skewX(-8deg)}25%{transform:skewX(-8deg) translateX(-5px)}75%{transform:skewX(-8deg) translateX(5px)}}#pmenu .sm.w{animation:smW .25s;border-color:#FFE7B0;color:#FFE7B0}</style>
+<script>/* (user 23:35) SOUNDS/CHANNELS were dead taps -> no silences: blip + wiggle + gold flash until they're built */
+document.querySelectorAll('#pmenu .sm,#pmenu .gold').forEach(b=>b.addEventListener('pointerdown',()=>{try{snd(6)}catch(e){}b.classList.remove('w');void b.offsetWidth;b.classList.add('w');setTimeout(()=>b.classList.remove('w'),300)}));</script><div id="rot"><div class="rl">TURN ME UP!</div><div class="rb" id="rotbud"></div><div class="rs"></div></div>
+<style>/* (user 23:34-36) web apps can't lock rotation -> a cute 'turn me back up' screen whenever it goes sideways */
+#rot{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:min(7vh,40px);background:radial-gradient(ellipse at 50% 60%,#1B1036,#07040C 70%)}
+@media (orientation:landscape){#rot{display:flex}}
+#rot .rl{font-family:EPPixel,monospace;font-weight:400;font-size:min(7vh,40px);letter-spacing:.08em;color:#FFF3DC;text-shadow:0 0 1px #FFF,0 0 3px rgba(255,231,194,.7),0 0 9px rgba(246,180,28,.4),0 2px 0 #1A0A26;animation:rlb 1.6s ease-in-out infinite}
+#rot .rb{width:min(38vh,240px);height:min(38vh,240px);animation:rtilt 1.6s cubic-bezier(.5,0,.3,1) infinite;transform-origin:50% 60%}
+#rot .rb img{width:100%;height:100%;filter:drop-shadow(0 0 14px rgba(59,167,211,.55))}
+#rot .rs{width:min(60vw,520px);height:max(4.8vh,20px);background:linear-gradient(180deg,#3BA7D3 0 33.3%,#F6B41C 33.3% 66.6%,#E5571F 66.6%);box-shadow:0 0 14px rgba(246,180,28,.45);transform:skewX(-14deg)}
+@keyframes rtilt{0%,15%{transform:rotate(-90deg)}45%,80%{transform:rotate(0)}100%{transform:rotate(-90deg)}}
+@keyframes rlb{0%,40%,100%{transform:none}55%{transform:translateY(-6px)}70%{transform:none}}</style>
+<script>{const s=budSVG(1);document.getElementById('rotbud').innerHTML='<img alt="" src="'+(s.startsWith('data:')?s:'data:image/svg+xml,'+encodeURIComponent(s))+'">'}</script><script>/* inside the app: CHANNELS goes back to the app's Channels screen */
+(function(){if(parent===window)return;document.querySelectorAll('#pmenu .sm').forEach(b=>{if(/CHANNELS/.test(b.textContent))b.addEventListener('click',()=>{try{parent.newPageChannels()}catch(e){}})})})();</script><style>/* (user 08:32) PHOTO MODE is Coming Soon: dimmed like the Song Maker tile, same amber tag */
+#pmenu .big.gold{position:relative;color:rgba(255,231,176,.28)!important;border-color:rgba(232,181,58,.28)!important;box-shadow:none!important;text-shadow:none!important}
+#pmenu .big.gold::after{content:'COMING SOON';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) skewX(8deg) rotate(-8deg);padding:3px 8px;background:#1E1D20;border:2px solid #F6B41C;border-radius:4px;color:#F6B41C;font:12px SP,system-ui,sans-serif;font-weight:900;letter-spacing:.04em;white-space:nowrap;text-shadow:none}</style><script>/* frame-rate meter for the new pages: shows when the app is opened with ?perf (same switch as the app's hitch meter) */
+(function(){let on=false;try{on=/[?&]perf\b/.test(parent.location.search+location.search)||!!localStorage.getItem('ep_perf')}catch(e){}if(!on)return;
+const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99;font:12px/1.3 monospace;color:#9F9;background:rgba(0,0,0,.7);padding:4px 7px;border-radius:4px;pointer-events:none';document.body.appendChild(d);
+let n=0,worst=0,last=performance.now(),t0=last,slow=0;function f(t){const dt=t-last;last=t;n++;if(dt>worst)worst=dt;if(dt>34)slow++;if(t-t0>=1000){d.textContent=Math.round(n*1000/(t-t0))+' fps · worst '+Math.round(worst)+'ms · slow '+slow;n=0;worst=0;slow=0;t0=t}requestAnimationFrame(f)}requestAnimationFrame(f)})();</script><style>/* (user 08:4x) SOUNDS removed: CHANNELS sits alone, centred */#pmenu .sm2{grid-template-columns:1fr!important;width:50%!important;margin:0 auto}</style></body></html>

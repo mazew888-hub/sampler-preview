@@ -1,0 +1,155 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Beats</title>
+<style>
+/* BEATS, built 19 Dec from the APPROVED v23 mockup (signed off 18 Dec 18:43, epboard/beats_v23_still.jpg).
+   Every position and colour below is copied from the mockup's own drawing code (nb/nbpage_beats2.py, bar10.py, meter_ball_ref31.py),
+   in its 260 x 563 layout units. The page drives the app's existing beat engine (parent window), so it plays exactly as before. */
+@font-face{font-family:EPPixel;src:url(fonts/press-start-2p-400.woff2) format('woff2')}
+@font-face{font-family:SP;src:url(fonts/league-spartan-900.woff2)}
+html,body{margin:0;height:100%;overflow:hidden;background:#06081a;touch-action:none;-webkit-user-select:none;user-select:none}
+#bg{position:fixed;inset:0;background:#0b0d26 url(beats-bg-phone.jpg) center/100% 100% no-repeat}
+@media (min-aspect-ratio:3/5){#bg{background-image:url(beats-bg-pad.jpg)}}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#crt{position:fixed;inset:0;pointer-events:none;z-index:6;
+  background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.6) 100%)}
+#haze{position:fixed;inset:0;pointer-events:none;z-index:4;mix-blend-mode:screen;background:radial-gradient(ellipse 90% 70% at 50% 45%,rgba(120,60,200,.38),rgba(60,30,120,.18) 60%,transparent 90%)}
+#c{filter:drop-shadow(0 0 3px rgba(255,255,255,.15))}
+#scan{position:fixed;inset:0;pointer-events:none;z-index:5}
+#pz{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:6px;width:56px;height:56px;border:0;background:none;z-index:7;-webkit-tap-highlight-color:transparent}
+#pz::before,#pz::after{content:'';position:absolute;top:18px;width:6px;height:20px;border-radius:2px;background:rgba(255,243,220,.28)}
+#pz::before{right:24px}#pz::after{right:14px}
+#pmenu{position:fixed;left:0;right:0;bottom:0;min-height:42vh;z-index:8;background:linear-gradient(180deg,rgba(14,8,28,.9),rgba(10,6,20,.97));display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:2.4vmin;padding:calc(max(3.6vmin,24px) + min(6.4vw,36px)) 4vw calc(env(safe-area-inset-bottom,0px) + 16px);--tc:min(6.4vw,36px);box-sizing:border-box}
+#pmenu::before{content:'';position:absolute;left:0;right:0;top:0;height:max(3.6vmin,24px);background:linear-gradient(180deg,#3BA7D3 0 33.3%,#F6B41C 33.3% 66.6%,#E5571F 66.6%);box-shadow:0 0 14px rgba(246,180,28,.45)}
+#pmenu.on{display:flex;animation:pmUp .32s cubic-bezier(.2,.9,.3,1)}
+@keyframes pmUp{from{transform:translateY(100%)}to{transform:none}}
+#pmenu .ttl{margin-bottom:calc(var(--tc)*.3);font:min(6.4vw,36px) EPPixel;color:#F6F0D8;letter-spacing:.08em;text-shadow:0 0 8px rgba(246,240,216,.55)}
+#pmenu .big2{display:grid;grid-template-columns:1fr 1fr;gap:2.4vmin;width:100%;max-width:720px}
+#pmenu .big{font:min(3.4vw,20px) EPPixel;color:#BFF2E6;background:none;padding:2.6vmin 0;min-height:52px;border:3px solid #3FD9B5;transform:skewX(-8deg);box-shadow:0 0 10px rgba(63,217,181,.45),inset 0 0 10px rgba(63,217,181,.25);text-shadow:0 0 1px currentColor,0 0 6px currentColor}
+#pmenu .big.gold{position:relative;color:rgba(255,231,176,.28);border-color:rgba(232,181,58,.28);box-shadow:none;text-shadow:none}
+#pmenu .big.gold::after{content:'COMING SOON';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) skewX(8deg) rotate(-8deg);padding:3px 8px;background:#1E1D20;border:2px solid #F6B41C;border-radius:4px;color:#F6B41C;font:12px SP,system-ui,sans-serif;font-weight:900;letter-spacing:.04em;white-space:nowrap}
+#pmenu .sm2{display:grid;grid-template-columns:1fr 1fr;gap:1.6vmin 3vmin;width:84%;max-width:600px}
+#pmenu .sm{font:min(2.8vw,16px) EPPixel;color:#EDE3CF;background:none;padding:0;min-height:48px;border:2px solid rgba(237,227,207,.7);transform:skewX(-8deg);text-shadow:0 0 1px currentColor,0 0 6px currentColor}
+#rot{position:fixed;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 60%,#1B1036,#07040C 70%);font:min(7vh,40px) EPPixel;color:#FFF3DC}
+@media (orientation:landscape){#rot{display:flex}}
+</style></head><body>
+<div id="bg"></div><canvas id="c"></canvas><div id="haze"></div><div id="scan"></div><div id="crt"></div>
+<button id="pz" aria-label="Pause"></button>
+<div id="pmenu"><div class="ttl">PAUSED</div><div class="big2"><button class="big" id="pcont">CONTINUE</button><button class="big gold">PHOTO MODE</button></div>
+<div class="sm2"><button class="sm" id="pchan">CHANNELS</button><button class="sm" id="pclear">CLEAR</button></div></div>
+<div id="rot">TURN ME UP!</div>
+<script>
+const P=parent!==window?parent:null;const PS=()=>P.eval('S');          // the app: sounds, beat clock, saving
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+// ---- mockup constants (260 x 563 units) ----
+const W0=260,H0=563, PITCH=88.5, RT=r=>105+r*PITCH*(4/NR()), RBt=r=>RT(r)+PITCH*(4/NR())-6;
+const Sx=v=>v*2/3;                                   // the mockup's S(): 390-sheet -> 260 units
+const COLX=[[78.0,108.9],[114.9,145.9],[151.9,182.8],[188.8,219.8],[233.2,264.2],[270.2,301.1],[307.1,338.1],[344.1,375.0]];
+const BUDX=27,BUDSZ=32, CREAM=[243,217,176];
+const Y0=507,Y1=550,SK=8; const exx=(xb,y)=>xb+SK/(Y1-Y0)*(Y1-y);
+const BTN=[[8,54,'play'],[172,207,'menu'],[220,248,'bin']], RX=[61,165];
+const MY=480, MX0=24, MX1=218;                       // LED speed meter (measured off the approved still)
+const RB=['#E5484D','#F07B3F','#F2B233','#8CC63F','#2FB6A8','#4B9BE8','#6C63E0','#A35BD6'].map(h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)));
+const METER=RB.slice();METER[0]=[255,92,70];METER[1]=[255,150,60];
+const FALLBACK=['#8E7FE8','#2FB6A8','#F07B4F','#E8679A'];
+function NR(){try{return Math.max(1,PS().pads.length)}catch(e){return 4}}
+function hx(h){return [1,3,5].map(i=>parseInt(h.substr(i,2),16))}
+function rgb(c,a){return a==null?`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`:`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`}
+function lerp(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
+function rowCol(r){try{return hx(P.eval('COLORS')[P.colOf(r)][0])}catch(e){return hx(FALLBACK[r%4])}}
+function beats(r){try{return PS().pads[r].beats}catch(e){return [1,0,0,0,1,0,0,0]}}
+function stepNow(){try{return P.eval('now')}catch(e){return -1}}
+function playing(){try{return !!P.eval('timer')}catch(e){return false}}
+function tempo(){try{return PS().tempo}catch(e){return 110}}
+// ---- layout: mockup units -> screen ----
+let Wd,Hd,dpr,sx,sy,u;
+function fit(){dpr=Math.min(2,devicePixelRatio||1);Wd=innerWidth;Hd=innerHeight;cv.width=Wd*dpr;cv.height=Hd*dpr;sx=Wd/W0;sy=Hd/H0;u=Math.min(sx,sy);
+  document.getElementById('scan').style.background=`repeating-linear-gradient(0deg,rgba(0,0,0,.38) 0 ${Math.max(1,sy/3)}px,transparent ${Math.max(1,sy/3)}px ${sy}px)`}
+addEventListener('resize',fit);fit();
+const X=x=>x*sx, Y=y=>y*sy;
+// ---- buddies: the app's own buddy, pixelated to 32 units with a solid cream face (as the mockup does) ----
+const BUD=[];
+function budImg(r){if(BUD[r])return BUD[r];const c=document.createElement('canvas');c.width=c.height=BUDSZ;BUD[r]=c;
+  let s='';try{s=P.buddySVG(r)}catch(e){}if(!s)return c;s=s.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('<g class="sing"','<g class="sing" display="none"');
+  const im=new Image();im.onload=()=>{const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.drawImage(im,0,0,BUDSZ,BUDSZ);
+    const d=x.getImageData(0,0,BUDSZ,BUDSZ),a=d.data;for(let i=0;i<a.length;i+=4){if(a[i+3]>0&&(Math.min(a[i],a[i+1],a[i+2])>150||(a[i]+a[i+1]+a[i+2])<240)){a[i]=243;a[i+1]=221;a[i+2]=180}else if(a[i+3]>0){a[i]*=.55;a[i+1]*=.55;a[i+2]*=.6}}
+    x.putImageData(d,0,0)};
+  im.src=s.startsWith('data:')?s:'data:image/svg+xml,'+encodeURIComponent(s);return c}
+// ---- hits: ripple when a step plays (Beats' approved juice) ----
+const HITS=[];let lastStep=-1;
+// ---- top wave strip (mockup: 16 lines receding from y 32 to 86) ----
+const buf=new Float32Array(256);
+function strip(t){let an=null;try{an=P.eval('analyser')}catch(e){}let amp=0;if(an&&playing()){an.getFloatTimeDomainData(buf)}else buf.fill(0);
+  const NL=16;for(let j=NL-1;j>=0;j--){const uu=j/(NL-1),s=1/(1+2.4*uu),s0=1/3.4,sn=(s-s0)/(1-s0),yb=86+(32-86)*sn;
+    const pc=lerp([40,230,170],[255,140,50],(j*7%16)/15),fog=.25+.75*sn;g.strokeStyle=rgb(lerp([10,12,34],pc,fog*.85),.35+.6*sn);g.lineWidth=Math.max(1,u*(.6+.8*sn));
+    g.beginPath();for(let k=0;k<=64;k++){const xx=k/64*W0,v=buf[(k*4+j*3)%256]||0,yy=yb-v*60*sn-Math.sin(t*1.2+k*.3+j)*.6*sn;k?g.lineTo(X(xx),Y(yy)):g.moveTo(X(xx),Y(yy))}g.stroke()}}
+// ---- the grid (nbpage_beats2.py, mood 3) ----
+function grid(t){const nr=NR(),now=stepNow();
+  const dvx=(Sx(COLX[3][1])+Sx(COLX[4][0]))/2;g.strokeStyle='rgb(70,60,120)';g.lineWidth=Math.max(1,sx*.8);g.beginPath();g.moveTo(X(dvx),Y(RT(0)));g.lineTo(X(dvx),Y(RBt(nr-1)));g.stroke();
+  for(let r=0;r<nr;r++){const t0=RT(r),b=RBt(r),col=rowCol(r),bt=beats(r);
+    for(let s=0;s<8;s++){const x0=X(Sx(COLX[s][0])),x1=X(Sx(COLX[s][1])),y0=Y(t0),y1=Y(b),on=bt[s],cur=s===now&&playing();
+      if(on){const h=HITS.find(q=>q.r===r&&q.s===s),k=h?Math.max(0,1-(t-h.t)/.45):0;
+        g.save();g.shadowColor=rgb(col,.9);g.shadowBlur=u*(6+10*k);g.fillStyle=rgb(lerp(col,[255,255,255],.35+.3*k));g.fillRect(x0,y0,x1-x0,y1-y0);g.restore();const gr=g.createLinearGradient(x0,0,x1,0);gr.addColorStop(0,rgb(col,.0));gr.addColorStop(.5,'rgba(255,255,255,.35)');gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(x0,y0,x1-x0,y1-y0);
+        g.fillStyle=rgb(lerp(col,[255,255,255],.4));g.fillRect(x0,y0,x1-x0,Math.max(1,sy));
+        g.fillStyle=rgb(lerp(col,[255,255,255],.45));g.fillRect(x0+2*sx,y0+4*sy,Math.max(1,sx),y1-y0-8*sy);
+        // colour-split ripple from the cell that played (approved v23)
+        if(k>0){g.strokeStyle=rgb([255,80,120],.5*k);g.lineWidth=u*1.2;g.strokeRect(x0-6*u*(1-k)-1.5*u,y0-6*u*(1-k),x1-x0+12*u*(1-k),y1-y0+12*u*(1-k));
+          g.strokeStyle=rgb([80,200,255],.5*k);g.strokeRect(x0-6*u*(1-k)+1.5*u,y0-6*u*(1-k),x1-x0+12*u*(1-k),y1-y0+12*u*(1-k))}
+      }else{g.fillStyle=rgb(col,.16);g.fillRect(x0,y0,x1-x0,y1-y0);g.strokeStyle=rgb(lerp(col,[30,14,26],.55));g.lineWidth=Math.max(1,sx*.8);g.strokeRect(x0+.5,y0+.5,x1-x0-1,y1-y0-1)}
+      if(cur){g.fillStyle='rgba(255,246,225,.10)';g.fillRect(x0,y0,x1-x0,y1-y0)}}
+    // buddy: hops when its step plays (boop)
+    const cy=(t0+b)/2,h=HITS.filter(q=>q.r===r).pop(),bk=h?Math.max(0,1-(t-h.t)/.45):0,sq=.24*bk*Math.cos(2*Math.PI*(1-bk)*.45/.16);
+    const bw=BUDSZ*u*(1+sq*.6),bh=BUDSZ*u*(1-sq);g.imageSmoothingEnabled=false;const bx0=X(BUDX)-bw/2,by0=Y(cy)+BUDSZ*u/2-bh;g.drawImage(budImg(r),bx0,by0,bw,bh);g.imageSmoothingEnabled=true;g.save();g.strokeStyle='rgb(243,221,180)';g.shadowColor='rgba(243,221,180,.7)';g.shadowBlur=u*3;g.lineWidth=u*1.6;g.beginPath();g.roundRect(bx0+u*2,by0+u*2,bw-u*4,bh-u*5,u*8);g.stroke();g.restore()}}
+// ---- LED speed meter + ball (meter_ball_ref31 rail + draw_ball) ----
+function meter(t){const f=(tempo()-60)/110,kx=MX0+f*(MX1-MX0);g.fillStyle='rgb(6,12,20)';g.fillRect(0,Y(Sx(694)),Wd,Y(Sx(752))-Y(Sx(694)));
+  const n=32;for(let i=0;i<n;i++){const xx=MX0+i*(MX1-MX0)/n,on=xx<=kx,col=on?METER[7-Math.min(7,i*8/n|0)]:[46,40,40],hh=5+i*9/n;
+    g.fillStyle=rgb(col);if(on){g.save();g.shadowColor=rgb(col,.8);g.shadowBlur=u*4}g.fillRect(X(xx),Y(MY+6-hh),Math.max(1,3*sx),Y(MY+6)-Y(MY+6-hh));if(on)g.restore()}
+  const c=METER[Math.min(7,Math.max(0,Math.floor((1-f)*7.99)))],R=10*u,bx=X(kx),by=Y(MY-6);
+  g.save();g.shadowColor=rgb(c,.7);g.shadowBlur=R*(1+.4*Math.sin(t*2.2));g.fillStyle=rgb(c);g.beginPath();g.arc(bx,by,R,0,7);g.fill();g.restore();
+  g.fillStyle='rgba(245,245,255,.9)';g.beginPath();g.ellipse(bx-R*.33,by-R*.4,R*.28,R*.24,0,0,7);g.fill();return kx}
+// ---- bottom bar: slanted tags, Record rainbow tube behind, SPEED readout (bar10.riff, readout B) ----
+function para(xa,xb){return [[exx(xa,Y0),Y0],[exx(xb,Y0),Y0],[exx(xb,Y1),Y1],[exx(xa,Y1),Y1]]}
+function poly(pts){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.closePath()}
+function icon(name,cx,cy,c){g.fillStyle=rgb(c);const sk=(x,y)=>[x+(cy-y)*SK/(Y1-Y0),y],P_=pts=>{poly(pts.map(p=>sk(p[0],p[1])))};
+  g.save();g.shadowColor=rgb(c,.9);g.shadowBlur=u*4;
+  if(name==='play'){if(playing()){P_([[cx-9,cy-11],[cx-3,cy-11],[cx-3,cy+11],[cx-9,cy+11]]);g.fill();P_([[cx+3,cy-11],[cx+9,cy-11],[cx+9,cy+11],[cx+3,cy+11]])}else P_([[cx-8,cy-12],[cx-8,cy+12],[cx+12,cy]]);g.fill()}
+  if(name==='menu')for(const a of [-12,-3,6])for(const bb of [-9,2]){P_([[cx+a,cy+bb],[cx+a+6,cy+bb],[cx+a+6,cy+bb+6],[cx+a,cy+bb+6]]);g.fill()}
+  if(name==='bin'){P_([[cx-8,cy-5],[cx+8,cy-5],[cx+6,cy+12],[cx-6,cy+12]]);g.fill();P_([[cx-11,cy-10],[cx+11,cy-10],[cx+11,cy-7],[cx-11,cy-7]]);g.fill();P_([[cx-3,cy-13],[cx+3,cy-13],[cx+3,cy-10],[cx-3,cy-10]]);g.fill()}
+  g.restore()}
+function bar(){const v=Math.round(tempo()),f=(v-60)/110,c=METER[Math.min(7,Math.max(0,Math.floor((1-f)*7.99)))],off=c.map(q=>q*.22),EDGE=CREAM.map(q=>q*.5);
+  // the rainbow tube runs behind the tags (Record's blue / yellow / orange)
+  const ym=(Y0+Y1)/2;[[60,170,255],[255,190,40],[255,110,40]].forEach((cc,i)=>{g.save();g.shadowColor=rgb(cc,.9);g.shadowBlur=u*3;g.fillStyle=rgb(cc);g.fillRect(0,Y(ym-3+i*2),Wd,Math.max(1,Y(2)-Y(0)));g.restore()});
+  for(const [xa,xb,name] of [...BTN,[RX[0],RX[1],'readout']]){poly(para(xa,xb));g.fillStyle='rgb(10,8,14)';g.fill();g.strokeStyle=rgb(EDGE);g.lineWidth=2*u;g.stroke();
+    if(name!=='readout'){const cx=(exx(xa,ym)+exx(xb,ym))/2;icon(name,cx,ym,name==='play'?[40,230,90]:CREAM.map(q=>q*.85))}}
+  const ty1=516,lab=v<=72?'CHILL':v>=158?'TURBO':'SPEED',lc=c.map(q=>Math.min(255,q*.6+102));
+  g.strokeStyle=rgb(CREAM,.3);g.lineWidth=u;g.beginPath();g.moveTo(X(exx(RX[0],ty1+1)+4),Y(ty1+1));g.lineTo(X(exx(RX[1],ty1+1)-4),Y(ty1+1));g.stroke();
+  g.save();g.setTransform(dpr,0,-.15*dpr,dpr,0,0);g.font=`${7*u}px EPPixel`;g.textBaseline='middle';g.fillStyle=rgb(lc);g.shadowColor=rgb(lc,.8);g.shadowBlur=u*2;
+  const tx=X(exx(RX[0],Y0)+27),ty=Y((Y0+ty1)/2+1);g.fillText(lab,tx+ty*.15,ty);
+  const lit=Math.round(f*8);for(let k=0;k<8;k++){g.fillStyle=rgb(k<lit?c:off);const xk=X(exx(RX[0],Y0)+55+k*3.6);g.fillRect(xk+Y(Y0+4)*.15,Y(Y0+4),Math.max(1,2.5*sx),Y(ty1-3)-Y(Y0+4))}
+  g.font=`${21*u}px EPPixel`;g.textAlign='center';g.fillStyle=rgb(c);g.shadowColor=rgb(c,.9);g.shadowBlur=u*5;const ny=Y((518+Y1)/2+1),nx=(X(exx(RX[0],(518+Y1)/2))+X(exx(RX[1],(518+Y1)/2)))/2;g.fillText(String(v),nx+ny*.15,ny);g.restore()}
+// ---- frame ----
+function frame(ms){const t=ms/1000;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,Wd,Hd);
+  const st=stepNow();if(playing()&&st!==lastStep&&st>=0){for(let r=0;r<NR();r++)if(beats(r)[st])HITS.push({r,s:st,t});lastStep=st;while(HITS.length>40)HITS.shift()}if(!playing())lastStep=-1;
+  strip(t);grid(t);meter(t);bar();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+// ---- touch: same actions as the app's Beats ----
+let drag=null;
+function hitTest(px,py){const x=px/sx,y=py/sy,nr=NR();
+  for(let r=0;r<nr;r++){if(y<RT(r)||y>RBt(r))continue;for(let s=0;s<8;s++)if(x>=Sx(COLX[s][0])-2&&x<=Sx(COLX[s][1])+2)return{k:'cell',r,s};if(x<BUDX+BUDSZ/2+4)return{k:'bud',r}}
+  if(y>MY-22&&y<MY+14)return{k:'meter'};
+  if(y>=Y0-4&&y<=Y1+4){for(const [xa,xb,n] of BTN)if(x>=xa-2&&x<=xb+SK+2)return{k:n};if(x>=RX[0]&&x<=RX[1]+SK)return{k:'readout'}}return null}
+function setTempo(px){const f=Math.max(0,Math.min(1,(px/sx-MX0)/(MX1-MX0)));try{const tp=P.document.getElementById('tempo');tp.value=Math.round(60+110*f);tp.oninput({target:tp})}catch(e){}}
+cv.addEventListener('pointerdown',e=>{try{P.ac()}catch(_){}const h=hitTest(e.clientX,e.clientY);if(!h)return;
+  if(h.k==='cell'){try{const p=PS().pads[h.r];p.beats[h.s]^=1;P.paint();if(p.beats[h.s]){P.hit(h.r);HITS.push({r:h.r,s:h.s,t:performance.now()/1000})}P.save()}catch(err){}}
+  if(h.k==='bud'){try{P.hit(h.r)}catch(err){}HITS.push({r:h.r,s:-1,t:performance.now()/1000})}
+  if(h.k==='meter'){drag='meter';setTempo(e.clientX);cv.setPointerCapture(e.pointerId)}
+  if(h.k==='play'){try{P.document.getElementById('play').onclick()}catch(err){}}
+  if(h.k==='menu'){try{P.newPageChannels()}catch(err){}}
+  if(h.k==='bin'){try{P.document.getElementById('clear').onclick()}catch(err){}}});
+cv.addEventListener('pointermove',e=>{if(drag==='meter')setTempo(e.clientX)});
+cv.addEventListener('pointerup',()=>{drag=null});
+document.getElementById('pz').onclick=()=>document.getElementById('pmenu').classList.add('on');
+document.getElementById('pcont').onclick=()=>document.getElementById('pmenu').classList.remove('on');
+document.getElementById('pchan').onclick=()=>{try{P.newPageChannels()}catch(e){}};
+document.getElementById('pclear').onclick=()=>{try{P.document.getElementById('clear').onclick()}catch(e){}document.getElementById('pmenu').classList.remove('on')};
+</script></body></html>
